@@ -1,0 +1,3 @@
+# Deliverable manifest
+
+M14 specification v1.0.0, 56-page consolidated PDF and complete modular documentation. Requirements, design, diagrams, REST/streaming contracts, 28 planned tests, 161-ID traceability matrix, execution template, roadmap and decision history included. All tests NOT EXECUTED. No source implementation or redistributed lecture PDF. Metadata language pending instructor confirmation. Rebuild PDF from repository root: node specification/deliverables/build-formal.mjs. PDF structure verified programmatically; full rendered visual review remains pending. The ZIP contains no nested copy of itself.

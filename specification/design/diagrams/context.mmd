@@ -1,0 +1,9 @@
+flowchart LR
+ U[Viewer] --> A[Android TV receiver]
+ A -->|REST JSON| M[OTT MW metadata]
+ A -->|RTSP TCP| S[C++ streaming server]
+ S -->|RTP MP2T UDP| A
+ S -->|read media| F[Prepared TS assets and index]
+ C[Shared config and epoch] --> M
+ C --> S
+ M -->|read-only timing| S

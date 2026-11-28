@@ -1,0 +1,13 @@
+flowchart TD
+ A[Kotlin LiveActivity / Presenter] --> V[TvView]
+ V --> T[TV Input Manager]
+ A --> P[TV Provider]
+ T --> I[Kotlin IPTV TvInputService / Session]
+ I --> J[JNI registry]
+ J --> C[C++17 portable core]
+ C --> X[Platform ports]
+ X --> G[GStreamer adapter]
+ X --> H[HTTP / SQLite adapter]
+ G --> O[Android MediaCodec / Surface / OS]
+ H --> O
+ O --> L[Existing HAL / drivers]

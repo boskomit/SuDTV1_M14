@@ -1,0 +1,15 @@
+sequenceDiagram
+ participant T as TIF Session
+ participant C as Control executor
+ participant G as GLib pipeline
+ participant S as RTSP server
+ participant P as PSI worker
+ T->>C: Release handle
+ C->>C: Invalidate generation
+ C->>G: Cancel / flush
+ G->>S: TEARDOWN
+ G->>P: Stop queue and wake
+ P-->>G: Worker drained
+ G->>G: Detach surface / NULL / unref
+ G-->>C: Released
+ C-->>T: Handle retired

@@ -53,3 +53,12 @@ Rollback: retain approved snapshots in Git and tag them after team approval. No 
 - Applied OQ-53–56; selected custom Kotlin TIF app, new RTSP presentations, language-independent REST contract with Python primary/C++ alternative.
 - Aligned HLR-11, FR-11.09 and NFR-30 with approved application selection; preserved all IDs and functional behavior.
 - Instructor confirmation of REST server language and runtime feasibility remain pending. No implementation, design or test cases authored.
+
+## 0.5.0 — Design Specification
+- Added component contracts, timeline/state/threading design, REST and streaming contracts and nine Mermaid diagrams.
+
+## 0.6.0 — Test Specification
+- Added 28 planned tests, execution runbook, result template and 161-ID traceability matrix. All NOT EXECUTED.
+
+## 1.0.0 — Final documentation package
+- Added implementation handoff and roadmap, consolidated formal PDF and modular archive. No implementation or executed verification claimed. REST language selection remains conditional.

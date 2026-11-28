@@ -1,0 +1,15 @@
+sequenceDiagram
+ participant C as Core repository
+ participant H as REST service
+ participant D as SQLite
+ participant P as TV Provider
+ C->>H: GET services / selected EPG
+ alt Valid full response
+ H-->>C: Versioned snapshot
+ C->>D: Atomic replace
+ C->>P: Project owned rows via Kotlin
+ else Failed or invalid
+ H-->>C: Error
+ C->>D: Read last valid snapshot
+ Note over C: Mark stale and offer retry
+ end

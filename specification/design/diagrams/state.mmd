@@ -1,0 +1,27 @@
+stateDiagram-v2
+ [*] --> Idle
+ Idle --> Starting: tune
+ Starting --> Live: verified live render
+ Starting --> Rewind: verified historical render
+ Live --> Switching: rewind or quality
+ Rewind --> Switching: rewind quality or Go Live
+ Switching --> Live: verified live render
+ Switching --> Rewind: verified historical render
+ Starting --> Recovering: failure / timeout
+ Switching --> Recovering: failure / timeout
+ Live --> Recovering: media loss
+ Rewind --> Recovering: media loss
+ Recovering --> Live: restore live
+ Recovering --> Rewind: restore history
+ Recovering --> Unavailable: failed / timeout
+ Unavailable --> Starting: retry or tune
+ Starting --> Starting: superseding zap
+ Switching --> Starting: superseding zap
+ Live --> Released: release
+ Rewind --> Released: release
+ Idle --> Released: release
+ Starting --> Released: release
+ Switching --> Released: release
+ Recovering --> Released: release
+ Unavailable --> Released: release
+ Released --> [*]

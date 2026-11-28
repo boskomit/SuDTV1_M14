@@ -82,3 +82,8 @@
 - D-65 (OQ-55; conditional): Python/FastAPI primary OTT MW REST server; C++17 alternative under identical API and configuration, pending instructor confirmation. Only one implementation required. C++ middleware and streaming server unchanged.
 - D-66 (OQ-56; confirmed): Kotlin with Android Views/XML and JNI replaces Java application/glue choice in D-60.
 - D-67 (confirmed): All 35 TRs approved as baseline 0.4.0; design and test specification not started; feasibility unverified.
+
+## Final design and verification delegation
+- D-68 (confirmed): Team delegated remaining design, verification, formal PDF and coding-agent handoff decisions without additional approval gates; retain baseline behavior.
+- D-69 (design): Single authoritative streaming clock, metadata projection/read-only anchor, custom Kotlin UI via TIF, generation-tagged state and platform ownership; documented in Design 0.5.0.
+- D-70 (verification): 28 planned cases and 161-ID traceability; all execution pending. No feasibility or test result claimed.

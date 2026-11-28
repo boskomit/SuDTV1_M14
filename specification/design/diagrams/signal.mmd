@@ -1,0 +1,11 @@
+flowchart LR
+ A[TS assets] --> B[libavformat seek]
+ B --> C[appsrc / parse / mpegtsmux]
+ C --> D[rtpmp2tpay]
+ D -->|RTP UDP| E[rtspsrc / depay]
+ E --> F[tee]
+ F --> Q[Bounded parser queue]
+ Q --> P[Own C++ PAT/PMT]
+ F --> M[tsdemux / decode]
+ M --> S[Synced sinks / TIF Surface]
+ P --> L[PSI evidence]
