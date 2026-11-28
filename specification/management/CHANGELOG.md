@@ -48,3 +48,8 @@ Rollback: retain approved snapshots in Git and tag them after team approval. No 
 ## 0.4.0-dev.1 — Complete TR draft
 - Added 35 technical requirements covering environment, C++ middleware, TIF/JNI, REST/cache, cyclic timeline, RTSP/RTP head-end, seek index, GStreamer, own parser, rendering position, concurrency, recovery and verification gates.
 - Recorded OQ-53–55; no US/HLR/FR/NFR wording modified. No implementation, detailed design or test cases authored.
+
+## 0.4.0 — Approved TR baseline
+- Applied OQ-53–56; selected custom Kotlin TIF app, new RTSP presentations, language-independent REST contract with Python primary/C++ alternative.
+- Aligned HLR-11, FR-11.09 and NFR-30 with approved application selection; preserved all IDs and functional behavior.
+- Instructor confirmation of REST server language and runtime feasibility remain pending. No implementation, design or test cases authored.

@@ -75,3 +75,10 @@
 - D-60 (proposed): C++17 native core, Java/JNI TIF adapter, GStreamer media platform, C++ streaming server, Python FastAPI metadata server; exact versions subject to feasibility.
 - D-61 (proposed): RTSP 1.0 TCP control and UDP unicast MP2T RTP; per-operation RTSP resource URI and new session, server-side indexed PTS/random-access seek; read-only timing anchor metadata; OQ-53.
 - D-62 (proposed): System app preferred; documented feasibility gate and conditional TvView fallback; OQ-54. C++ scope clarification OQ-55.
+
+## TR baseline approval — 2026-11-28
+- D-63 (OQ-53; confirmed): New RTSP presentation resource and session per seek/quality/live operation approved.
+- D-64 (OQ-54/OQ-08; confirmed): Project-owned TIF-integrated Live TV application selected from outset; supersedes system-app preference in D-12/D-62. HLR-11, FR-11.09 and NFR-30 aligned.
+- D-65 (OQ-55; conditional): Python/FastAPI primary OTT MW REST server; C++17 alternative under identical API and configuration, pending instructor confirmation. Only one implementation required. C++ middleware and streaming server unchanged.
+- D-66 (OQ-56; confirmed): Kotlin with Android Views/XML and JNI replaces Java application/glue choice in D-60.
+- D-67 (confirmed): All 35 TRs approved as baseline 0.4.0; design and test specification not started; feasibility unverified.

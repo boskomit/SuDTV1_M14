@@ -2,7 +2,7 @@
 
 ## Functional review — closed
 
-OQ-01–OQ-07 and OQ-09–OQ-42 are resolved at functional level. Historical discussion and resolutions are preserved in the Decision Log and Git history. OQ-06 remains a conditional system Live TV application preference.
+OQ-01–OQ-07 and OQ-09–OQ-42 are resolved at functional level. Historical discussion and resolutions are preserved in the Decision Log and Git history. OQ-06 is superseded by OQ-54 (project-owned TIF application).
 
 - OQ-22: EPG coverage preceding and following 24 hours; title, start and end times; selected service only.
 - OQ-36: Reconcile valid complete catalogue including removals; manual refresh optional.
@@ -15,15 +15,16 @@ OQ-01–OQ-07 and OQ-09–OQ-42 are resolved at functional level. Historical dis
 
 ## Deferred (not FR blockers)
 
-- OQ-08: Verify preferred system Live TV application can expose all mandatory M14 functions; consider project-owned TIF-integrated alternative if feasibility fails, with team approval.
+- OQ-08: Resolved by OQ-54; verify actual TIF runtime, not system-app customization.
 - TR/design: RTSP version and compatible client/server libraries, MP2T support and access to received TS for project parser, seekable live behavior, global timeline mapping, PCR/PTS and random-access point handling, RTP/session transitions, exact media preparation and verification. Hybrid approach is approved but no implementation or PoC is verified.
 
 ## NFR review — closed
 
-OQ-43–OQ-52 approved on 2026-11-28. OQ-45 selects option B for live quality switching (preserve live mode/current live edge); rewind mode preserves the historical position within ±2 s. The remaining proposed numerical thresholds and reference conditions are approved as written. OQ-52 evaluates EPG coverage at successful retrieval time; valid cached data need not maintain a continuously rolling +24 h horizon. See Decision Log and approved NFR baseline. OQ-08 and technical feasibility remain deferred.
+OQ-43–OQ-52 approved on 2026-11-28. OQ-45 selects option B for live quality switching (preserve live mode/current live edge); rewind mode preserves the historical position within ±2 s. The remaining proposed numerical thresholds and reference conditions are approved as written. OQ-52 evaluates EPG coverage at successful retrieval time; valid cached data need not maintain a continuously rolling +24 h horizon. See Decision Log and approved NFR baseline. Technical feasibility remains to be verified.
 
-## TR review — open
-- OQ-53: Approve new RTSP presentation resource per seek/quality/live operation with project-specific target URI, standard RTSP session control, no mandatory in-session global NPT Range. Recommended yes.
-- OQ-54: Pre-authorize project-owned TIF-integrated TvView app if documented system app feasibility fails (OQ-08). Recommended yes; until approved existing conditional decision applies.
-- OQ-55: C++ requirement applies to receiver middleware; independent OTT MW REST server may be Python FastAPI. Recommended yes.
-- Feasibility gates: Android TV image, system app custom controls, GStreamer ABI/plugins and MP2T, actual render timestamp observation, server remux/anchor and cross-programme continuity. All NOT EXECUTED.
+## TR review — approved
+- OQ-53: New RTSP presentation per operation approved.
+- OQ-54: Project-owned TIF-integrated Live TV application from outset; OQ-08 closed.
+- OQ-55: Python/FastAPI primary; C++17 alternative under identical REST contract. Instructor confirmation of metadata-server language is pending; only one profile is required.
+- OQ-56: Kotlin and Android Views/XML approved.
+- Feasibility gates: Android TV image and TIF, GStreamer ABI/plugins and MP2T, actual render timestamp observation, server remux/anchor and cross-programme continuity. All NOT EXECUTED.

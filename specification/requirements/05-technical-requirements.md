@@ -1,12 +1,12 @@
-# Technical Requirements — Draft 0.4.0-dev.1
+# Technical Requirements — Approved Baseline 0.4.0
 
-Status: **Proposed — team review required**. Parent: approved baseline 0.3.0 (7 US, 11 HLR, 75 FR, 33 NFR). Mandatory new instructor constraint: project-owned receiver middleware in C++. Android TV + TIF and hybrid RTSP/server-side seeking remain mandatory. Other selections are delegated engineering decisions, subject to feasibility verification. No implementation or PoC has been executed. This document defines technical obligations and interface contracts; full component diagrams, class contracts and test cases remain separate Design and Test Specifications.
+Status: **Approved — 2026-11-28**. Parent: approved baseline 0.3.0 (7 US, 11 HLR, 75 FR, 33 NFR). Mandatory new instructor constraint: project-owned receiver middleware in C++. Android TV + TIF and hybrid RTSP/server-side seeking remain mandatory. Other selections are delegated engineering decisions, subject to feasibility verification. No implementation or PoC has been executed. This document defines technical obligations and interface contracts; full component diagrams, class contracts and test cases remain separate Design and Test Specifications.
 
 ## Architecture basis and selected profile
 
-Course Lectures 5–7 define application/middleware/platform/HAL separation, producer-consumer buffering, platform glue and TIF service activation; Lecture 7 Figure 2 places IPTV TV Input and IPTV client in DTV middleware, with TV Input Manager and TV Provider. Lecture 4 separates RTP media, RTSP control and REST metadata. Lecture 3 defines TS/PAT/PMT and media timing. The concrete GStreamer, C++17, Java/JNI, FastAPI, SQLite and RTSP resource-URI profile below are project engineering choices, not technologies prescribed by lectures. Comedia/Nexus/Tuner SDK examples are not imported into managed IPTV.
+Course Lectures 5–7 define application/middleware/platform/HAL separation, producer-consumer buffering, platform glue and TIF service activation; Lecture 7 Figure 2 places IPTV TV Input and IPTV client in DTV middleware, with TV Input Manager and TV Provider. Lecture 4 separates RTP media, RTSP control and REST metadata. Lecture 3 defines TS/PAT/PMT and media timing. The concrete GStreamer, C++17, Kotlin/JNI, FastAPI, SQLite and RTSP resource-URI profile below are project engineering choices, not technologies prescribed by lectures. Comedia/Nexus/Tuner SDK examples are not imported into managed IPTV.
 
-Primary stack: C++17 native receiver core and C++ head-end streaming process; Java Android/TIF glue and UI; GStreamer native media platform; RTSP 1.0 TCP control, RTP/RTCP UDP unicast MP2T; Python FastAPI metadata server; libavformat for indexed source reads and FFmpeg/ffprobe preparation; libcurl/nlohmann/json/SQLite native adapters; CMake/CTest, Android Gradle/NDK. Exact compatible versions locked at feasibility gate. System TV app preferred conditionally; project-owned TvView application remains fallback subject to team approval.
+Primary stack: C++17 native receiver core and C++ head-end streaming process; Kotlin Android/TIF glue and UI (Android Views/XML); GStreamer native media platform; RTSP 1.0 TCP control, RTP/RTCP UDP unicast MP2T; Python FastAPI metadata server (primary) or C++17 metadata server (conditional alternative); libavformat for indexed source reads and FFmpeg/ffprobe preparation; libcurl/nlohmann/json/SQLite native adapters; CMake/CTest, Android Gradle/NDK. Exact compatible versions locked at feasibility gate. Project-owned Kotlin Live TV application using TvView and registered TvInputService is selected from the outset.
 
 Important implementation profile: each confirmed seek creates a new RTSP presentation resource identified by the target on the common broadcast timeline. This avoids requiring a generic RTSP library to implement arbitrary seekable-live Range across a cyclic playlist. RTSP remains the control protocol; actual server-side seeking is mandatory. The resource URI profile is project-specific and must be documented for replaceability. PCR is useful for clock/TS validation; PTS and verified random access index are the primary seek and presentation mapping references. No PCR-only assumption.
 
@@ -20,7 +20,7 @@ Important implementation profile: each confirmed seek creates a new RTSP present
 
 **Requirement Statement**
 
-Implement the receiver's service model, metadata cache policy, playback state machine, command arbitration, timeline arithmetic and PAT/PMT parser in portable C++17. Java shall contain UI, TIF and Android integration only. Python is confined to the server-side metadata service and preparation tooling. Use CMake for native targets and CTest for host tests.
+Implement the receiver's service model, metadata cache policy, playback state machine, command arbitration, timeline arithmetic and PAT/PMT parser in portable C++17. Kotlin shall contain UI, TIF and Android integration only. Python is confined to the server-side metadata service and preparation tooling. Use CMake for native targets and CTest for host tests.
 
 **Acceptance Criteria**
 
@@ -56,7 +56,7 @@ Dependency review and host tests demonstrate platform independence; media, metad
 
 **Requirement Statement**
 
-Use receiver/android, receiver/native/{core,platform,tests}, servers/streaming, servers/metadata, media-tools, config, tests, scripts, specification. Use Gradle wrapper and pinned dependency manifests, CMake targets for host and Android, Python virtual environment with pinned requirements. Keep generated media, binaries, secrets and local SDK paths out of Git; include licensed reproducible synthetic media generation scripts and hashes.
+Use receiver/android, receiver/native/{core,platform,tests}, servers/streaming, servers/metadata, media-tools, config, tests, scripts, specification. Use Gradle wrapper and pinned dependency manifests, CMake targets for host and Android, Python virtual environment with pinned requirements for the primary metadata server, or a pinned CMake dependency manifest for its C++ alternative. Keep generated media, binaries, secrets and local SDK paths out of Git; include licensed reproducible synthetic media generation scripts and hashes.
 
 **Acceptance Criteria**
 
@@ -68,7 +68,7 @@ Clean checkout builds host tests, server and APK using documented commands; exac
 
 **Requirement Statement**
 
-Before full implementation, verify system Live TV app registration/setup, channel publishing, actual MP2T playback, native surface, custom key routing, selected-service EPG and all M14 controls. Prefer existing system Live TV app only if all mandatory functions are achievable without privileged modifications. Otherwise propose the already conditional project-owned Java Live TV activity using TvView and the same registered TvInputService; obtain team approval for that fallback. Never bypass TIF or replace media with HLS or elementary RTP. Confirm actual first-render and timestamp observability in the same spike.
+Before full implementation, verify project-owned Kotlin Live TV activity using Android Views/XML and TvView, registered TvInputService, channel publication, MP2T playback, native surface, keyboard routing, selected-service EPG and all M14 controls. No system Live TV app adaptation is required. Never bypass TIF or replace media with HLS or elementary RTP. Confirm actual first-render and timestamp observability in the same spike.
 
 **Acceptance Criteria**
 
@@ -94,7 +94,7 @@ Installed APK exposes its own input; setup and channel publication succeed under
 
 **Requirement Statement**
 
-Implement Java Session callbacks onTune, onSetSurface, onSetStreamVolume, onRelease. Resolve channel URI through owned provider rows to stable service ID; onTune returns acceptance only, queues native command. Convert Surface with ANativeWindow_fromSurface in platform glue; retain/release native reference on pipeline owner thread after sink detachment. Null surface stops presentation and cancels pending presentation success; release invalidates generation and stops delivery. Reattach resumes according to active mode when feasible.
+Implement Kotlin Session callbacks onTune, onSetSurface, onSetStreamVolume, onRelease. Resolve channel URI through owned provider rows to stable service ID; onTune returns acceptance only, queues native command. Convert Surface with ANativeWindow_fromSurface in platform glue; retain/release native reference on pipeline owner thread after sink detachment. Null surface stops presentation and cancels pending presentation success; release invalidates generation and stops delivery. Reattach resumes according to active mode when feasible.
 
 **Acceptance Criteria**
 
@@ -106,7 +106,7 @@ Tune, surface replacement/null and release are exercised; notifyVideoAvailable o
 
 **Requirement Statement**
 
-Use opaque jlong handles backed by registry-owned shared session objects with explicit create/release; JNI entry points copy Java strings/arrays before return, validate handle and generation, never retain local references. Worker callbacks attach/detach JVM as needed; post to main Handler through weak/managed Java references. Expose nativeTune, nativeRewind, nativeSelectQuality, nativeGoLive, nativeSetVolume, nativeSetSurface, nativeRelease and immutable snapshots/events. Release joins or asynchronously drains owned work without blocking UI indefinitely.
+Use opaque jlong handles backed by registry-owned shared session objects with explicit create/release; JNI entry points copy JVM strings/arrays before return, validate handle and generation, never retain local references. Worker callbacks attach/detach JVM as needed; post to main Handler through weak/managed JVM references. Expose nativeTune, nativeRewind, nativeSelectQuality, nativeGoLive, nativeSetVolume, nativeSetSurface, nativeRelease and immutable snapshots/events. Release joins or asynchronously drains owned work without blocking UI indefinitely.
 
 **Acceptance Criteria**
 
@@ -118,7 +118,7 @@ Repeated creation/release and stale callback tests show no invalid handles, leak
 
 **Requirement Statement**
 
-Use a thin Java View/Presenter: approved keyboard mapping in FR-04.05, modal focus, numeric buffer committed by Enter, invalid number silently ignored, first Backspace selects 30 s and subsequent presses increment. Render immutable native playback snapshot; never infer success from button press. Info dialog 3 s, boundary notice 2 s, error remains actionable. In custom activity use TvView.tune for channel selection and sendAppPrivateCommand with namespaced actions for rewind/quality/live; session handles onAppPrivateCommand. Use same-app explicitly scoped event bridge for custom snapshots (not hidden TIF APIs); system app feasibility must demonstrate equivalent controls. UI must not invoke a second bypass player.
+Use a thin Kotlin View/Presenter using Android Views and XML layouts: approved keyboard mapping in FR-04.05, modal focus, numeric buffer committed by Enter, invalid number silently ignored, first Backspace selects 30 s and subsequent presses increment. Render immutable native playback snapshot; never infer success from button press. Info dialog 3 s, boundary notice 2 s, error remains actionable. In custom activity use TvView.tune for channel selection and sendAppPrivateCommand with namespaced actions for rewind/quality/live; session handles onAppPrivateCommand. Use same-app explicitly scoped event bridge for custom snapshots (not hidden TIF APIs). UI must not invoke a second bypass player.
 
 **Acceptance Criteria**
 
@@ -156,7 +156,7 @@ Repeated synchronization creates no duplicates; channel URI remains stable acros
 
 **Requirement Statement**
 
-Run independent C++ RTSP server and Python FastAPI REST server from a shared immutable validated configuration: schemaVersion, broadcastInstanceId, epochUtcMs, service IDs/numbers/names, ordered programme assets, durations, two variants and paths. Launcher generates one epoch/instance and passes it to both; use steady-clock elapsed time anchored to epoch on streaming server, UTC for EPG; clock changes do not reset running media timeline. REST derives schedule from the same epoch/config; document clock synchronization assumptions. Restart creates a new instance and invalidates old playback mapping; catalogue revision separate from instance ID.
+Run independent C++ RTSP server and REST server (Python FastAPI primary or C++17 alternative) from a shared immutable validated configuration: schemaVersion, broadcastInstanceId, epochUtcMs, service IDs/numbers/names, ordered programme assets, durations, two variants and paths. Launcher generates one epoch/instance and passes it to both; use steady-clock elapsed time anchored to epoch on streaming server, UTC for EPG; clock changes do not reset running media timeline. REST derives schedule from the same epoch/config; document clock synchronization assumptions. Restart creates a new instance and invalidates old playback mapping; catalogue revision separate from instance ID.
 
 **Acceptance Criteria**
 
@@ -180,7 +180,7 @@ Boundary, large-time, repeated-cycle, clamp and restart unit tests produce deter
 
 **Requirement Statement**
 
-FastAPI HTTP JSON API v1: GET /v1/services returns schemaVersion, complete=true, revision, broadcastInstanceId, epochUtcMs, serverUtcMs and services[{id,number,name,variants:[{id, label,rtspUri}]}]; GET /v1/services/{id}/epg returns instance, coverageStartUtcMs, coverageEndUtcMs, generatedAtUtcMs, programmes[{occurrenceId,title,startUtcMs,endUtcMs}]; GET /v1/clock returns instance, epochUtcMs, livePositionUs, serverUtcMs. 200 valid full data; 404 unknown service; 503 temporarily unavailable; invalid schema treated as failed. Clock endpoint is timing metadata only, not stream control. EPG covers intersecting entries in ±24 h at retrieval, including scheduled pre-start entries if configured; no implied history. OpenAPI generated and checked in.
+Language-independent HTTP JSON API v1: GET /v1/services returns schemaVersion, complete=true, revision, broadcastInstanceId, epochUtcMs, serverUtcMs and services[{id,number,name,variants:[{id, label,rtspUri}]}]; GET /v1/services/{id}/epg returns instance, coverageStartUtcMs, coverageEndUtcMs, generatedAtUtcMs, programmes[{occurrenceId,title,startUtcMs,endUtcMs}]; GET /v1/clock returns instance, epochUtcMs, livePositionUs, serverUtcMs. 200 valid full data; 404 unknown service; 503 temporarily unavailable; invalid schema treated as failed. Clock endpoint is timing metadata only, not stream control. EPG covers intersecting entries in ±24 h at retrieval, including scheduled pre-start entries if configured; no implied history. Check in a canonical OpenAPI contract independent of implementation language. Use Python/FastAPI as primary implementation; if instructor requires C++, use C++17 with a lightweight HTTP library (initial candidate cpp-httplib) and nlohmann/json, pinned and verified at the dependency gate. Both profiles use identical configuration, endpoints, validation, response semantics and contract tests. Implement only the selected profile; do not require simultaneous implementations. No receiver changes are permitted solely because the server language changes.
 
 **Acceptance Criteria**
 
@@ -451,9 +451,11 @@ Record each spike as NOT EXECUTED until real evidence; no production compatibili
 - Media3 RTSP supported sample formats: https://developer.android.com/media/media3/exoplayer/rtsp
 - RFC 2326, RFC 2250, RFC 3550; course all-lectures(1).pdf Lectures 3–7.
 
-## Review decisions
-OQ-53: Approve per-operation RTSP resource URI + new session profile rather than requiring in-session global NPT Range. Recommended for bounded project complexity; preserves server-side seek and RTSP/RTP.
-OQ-54: Approve pre-authorized fallback to project-owned TIF-integrated TvView app only if system app fails documented feasibility (or retain explicit team approval at gate). Recommended pre-authorization.
-OQ-55: Confirm C++ mandate applies to receiver DTV middleware, not the independent OTT MW REST server (Python FastAPI). Recommended yes; C++ streaming server also selected.
+## Approved decisions and conditional implementation profile
 
-All other stack/profile choices are delegated draft decisions. Do not silently weaken approved FR/NFR if a spike fails. No source code authored and no verification result claimed.
+OQ-53: New RTSP presentation resource per operation approved; no mandatory in-session global NPT Range.
+OQ-54 / OQ-08: Project-owned TIF-integrated Live TV application selected from the outset; runtime feasibility checks remain mandatory.
+OQ-55: Python/FastAPI primary OTT MW REST profile; C++17 alternative specified pending instructor confirmation of language scope. Only one conforming metadata server implementation is required. Confirm before committing to the metadata implementation.
+OQ-56: Kotlin with Android Views/XML approved; JNI and C++17 middleware retained.
+
+All 35 TRs approved. Do not silently weaken approved FR/NFR if a spike fails. No source code authored and no verification result claimed.

@@ -1092,8 +1092,8 @@ The receiver shall expose the required M14 viewer-facing capabilities within the
 **Acceptance Criteria**
 
 - All approved user-facing functions are demonstrable in the target TV environment through TIF integration.
-- A project-owned application is considered only if the preferred system application fails feasibility verification.
+- The selected viewer application is the project-owned TIF-integrated Live TV application.
 
 ## Deferred decisions
 
-See [Open Questions](../management/OPEN_QUESTIONS.md). OQ-08 remains a feasibility check, and TR implementation choices are deferred. The approved functional behavior must not be weakened to accommodate a library or system application.
+See [Open Questions](../management/OPEN_QUESTIONS.md). OQ-08 is resolved by selection of the project-owned TIF application; runtime feasibility remains to be verified under the approved TR baseline. The approved functional behavior must not be weakened to accommodate a library or platform limitation.
