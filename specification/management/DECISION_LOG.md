@@ -69,3 +69,16 @@
 - D-56 (OQ-45; confirmed): Team clarified original intent: live quality switching preserves live mode/current live edge (option B); rewind switching preserves the historical content position at selection within ±2 s. Rewind accuracy ±2 s and media alignment 100 ms retained from the accepted proposal. This clarifies D-08 and FR-06.03; US-05, HLR-06, FR-06.06 and NFR-10/13 are aligned to avoid inconsistent interpretation.
 - D-57 (OQ-52; confirmed): EPG coverage assessed at successful retrieval; valid cache need not continuously extend to rolling +24 h; pre-start schedule does not imply rewind availability.
 - D-58 (confirmed): Combined FR/NFR baseline 0.3.0 approved; 75 FR and 33 NFR IDs retained. No TR or implementation authored; OQ-08 deferred.
+
+## TR draft — 0.4.0-dev.1
+- D-59 (confirmed): Team authorized TR phase, delegated most engineering choices and explicitly mandated C++ middleware and Android TV + TIF.
+- D-60 (proposed): C++17 native core, Java/JNI TIF adapter, GStreamer media platform, C++ streaming server, Python FastAPI metadata server; exact versions subject to feasibility.
+- D-61 (proposed): RTSP 1.0 TCP control and UDP unicast MP2T RTP; per-operation RTSP resource URI and new session, server-side indexed PTS/random-access seek; read-only timing anchor metadata; OQ-53.
+- D-62 (proposed): System app preferred; documented feasibility gate and conditional TvView fallback; OQ-54. C++ scope clarification OQ-55.
+
+## TR baseline approval — 2026-11-28
+- D-63 (OQ-53; confirmed): New RTSP presentation resource and session per seek/quality/live operation approved.
+- D-64 (OQ-54/OQ-08; confirmed): Project-owned TIF-integrated Live TV application selected from outset; supersedes system-app preference in D-12/D-62. HLR-11, FR-11.09 and NFR-30 aligned.
+- D-65 (OQ-55; conditional): Python/FastAPI primary OTT MW REST server; C++17 alternative under identical API and configuration, pending instructor confirmation. Only one implementation required. C++ middleware and streaming server unchanged.
+- D-66 (OQ-56; confirmed): Kotlin with Android Views/XML and JNI replaces Java application/glue choice in D-60.
+- D-67 (confirmed): All 35 TRs approved as baseline 0.4.0; design and test specification not started; feasibility unverified.

@@ -439,7 +439,7 @@ All mandatory viewer functions shall be demonstrable in one documented Android T
 
 **Acceptance Criteria**
 
-Record system image, Android version, ABI and actual input registration, channel/programme publication and playback evidence; verify all mandatory controls. System Live TV app remains preferred, with approved conditional alternative if infeasible.
+Record system image, Android version, ABI and actual input registration, channel/programme publication and playback evidence; verify all mandatory controls. The project-owned TIF-integrated Live TV application is the selected target; its runtime feasibility must be verified.
 
 ### NFR-31 — Reproducible Build and Deployment
 
