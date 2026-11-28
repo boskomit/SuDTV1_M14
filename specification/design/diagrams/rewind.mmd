@@ -1,0 +1,15 @@
+sequenceDiagram
+ actor U as Viewer
+ participant A as Activity
+ participant C as C++ Controller
+ participant S as Streaming server
+ U->>A: Backspace selects steps
+ Note over A,C: Playback continues
+ U->>A: Enter confirms
+ A->>C: TIF private rewind command
+ C->>C: Capture presented time / clamp
+ C->>S: TEARDOWN then new historical URI
+ S->>S: Map occurrence / seek previous IDR
+ S-->>C: RTP MP2T and read-only anchor
+ C->>C: Verify render / generation
+ C-->>A: Rewind snapshot and delay

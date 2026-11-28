@@ -1,0 +1,16 @@
+sequenceDiagram
+ actor U as Viewer
+ participant A as Activity
+ participant T as TIF Session
+ participant C as C++ Controller
+ participant S as RTSP server
+ U->>A: Select channel
+ A->>T: TvView.tune via framework
+ T->>C: Tune(service)
+ C->>C: Latest wins / rate limit
+ C->>S: TEARDOWN old
+ C->>S: DESCRIBE SETUP PLAY live URI
+ S-->>C: RTP MP2T + anchor
+ C->>C: Confirm actual render
+ C-->>T: Video available / snapshot
+ T-->>A: Display active service

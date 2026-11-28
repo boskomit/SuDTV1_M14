@@ -1,0 +1,17 @@
+sequenceDiagram
+ actor U as Viewer
+ participant C as Controller
+ participant S as RTSP server
+ U->>C: Select different quality via TIF
+ alt Live mode
+ C->>S: New live URI
+ else Rewind mode
+ C->>C: Capture presented position
+ C->>S: New historical URI
+ end
+ S-->>C: RTP and anchor
+ alt Actual presentation
+ C-->>U: Active quality updated
+ else Failure
+ C->>S: Restore old mode and quality if feasible
+ C-->>U: Error / recovery

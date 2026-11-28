@@ -1,0 +1,333 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "M14 metadata contract",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/services": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Valid complete response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/services/{id}/epg": {
+      "get": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Valid complete response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Epg"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clock": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Valid complete response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Clock"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Variant": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "rtspUri"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "high",
+              "low"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Low"
+            ]
+          },
+          "rtspUri": {
+            "type": "string"
+          }
+        }
+      },
+      "Service": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "variants"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            }
+          }
+        }
+      },
+      "Catalogue": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "complete",
+          "revision",
+          "broadcastInstanceId",
+          "epochUtcMs",
+          "serverUtcMs",
+          "services"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "complete": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "broadcastInstanceId": {
+            "type": "string"
+          },
+          "epochUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            }
+          }
+        }
+      },
+      "Programme": {
+        "type": "object",
+        "required": [
+          "occurrenceId",
+          "title",
+          "startUtcMs",
+          "endUtcMs"
+        ],
+        "properties": {
+          "occurrenceId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Epg": {
+        "type": "object",
+        "required": [
+          "instance",
+          "coverageStartUtcMs",
+          "coverageEndUtcMs",
+          "generatedAtUtcMs",
+          "programmes"
+        ],
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "coverageStartUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "coverageEndUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "generatedAtUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "programmes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Programme"
+            }
+          }
+        }
+      },
+      "Clock": {
+        "type": "object",
+        "required": [
+          "instance",
+          "epochUtcMs",
+          "livePositionUs",
+          "serverUtcMs"
+        ],
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "epochUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "livePositionUs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "serverUtcMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
