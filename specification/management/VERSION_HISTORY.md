@@ -17,3 +17,5 @@ Combined FR/NFR baseline 0.3.0 approved on 2026-11-28. PR to main is pending tea
 TR draft 0.4.0-dev.1 on spec/tr based on merged 0.3.0 main. TR baseline/PR pending team review; no tag claimed.
 
 TR baseline 0.4.0 approved; PR to main and tag pending merge. Design phase not started.
+
+Design milestone 0.5.0 and test milestone 0.6.0 committed independently on spec/final. Final package 1.0.0 prepared under team delegation. Final PR/merge/tag subject to GitHub review state; no tag claimed created.

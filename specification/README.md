@@ -1,7 +1,16 @@
 # M14 — Broadband Managed IPTV Receiver: Rewind and Quality Selection
 
-Group V. Version 0.4.0 — approved US, HLR, FR, NFR and TR baseline (2026-11-28). Design Specification is next, not yet authored.
+Group V. Version 1.0.0 — complete specification package (2026-11-28). Requirements approved; design and verification authored under delegated authority. Implementation and feasibility tests not executed.
 
 Read [Project Context](PROJECT_CONTEXT.md), [User Stories](requirements/01-user-stories.md), [High-Level Requirements](requirements/02-high-level-requirements.md), [Functional Requirements — approved](requirements/03-functional-requirements.md), [Non-Functional Requirements — approved](requirements/04-non-functional-requirements.md), [Technical Requirements — approved](requirements/05-technical-requirements.md), [Open Questions](management/OPEN_QUESTIONS.md), [Decision Log](management/DECISION_LOG.md), [Changelog](management/CHANGELOG.md), [Version History](management/VERSION_HISTORY.md) and [Agent Instructions](AGENT_INSTRUCTIONS.md).
 
-Future directories: design/diagrams/, verification/, deliverables/. These will be created when their phases begin; no empty or speculative requirements are included. The assignment and instructor instructions take precedence over illustrative lecture projects. No final PDF is produced at this stage.
+## Final package
+
+- [Design Specification](design/01-design-specification.md)
+- [Diagrams](design/diagrams/)
+- [REST OpenAPI](design/contracts/openapi.json) and [streaming contract](design/contracts/streaming.md)
+- [Test Specification](verification/01-test-specification.md), [traceability](verification/traceability.csv), [execution runbook](verification/02-execution-runbook.md), [results template](verification/results-template.csv)
+- [Coding agent start here](handoff/00-START-HERE.md) and [implementation roadmap](handoff/01-implementation-roadmap.md)
+- [Formal PDF](deliverables/M14-formal-specification-v1.0.0.pdf) and [handoff ZIP](deliverables/M14-coding-agent-handoff-v1.0.0.zip)
+
+Pending: instructor confirmation of metadata implementation language; actual feasibility and verification. No source implementation or test evidence is included.
