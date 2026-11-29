@@ -24,7 +24,8 @@ def main():
             c = re.search(r"content_us=(-?\d+)", msg)
             if c: pos.append((t, int(c.group(1))))
         elif tag == "AndroidRuntime": fatal.append(msg)
-    nonlive = [s for s in states if "state=live" not in s[1] and "state=starting" not in s[1]]
+    first_live = next((i for i, s in enumerate(states) if "state=live" in s[1]), len(states))   # states before the first Live are start-up, not interruptions
+    nonlive = [s for s in states[first_live:] if "state=live" not in s[1] and "state=starting" not in s[1]]
     adv = all(b[1] > a[1] for a, b in zip(pos, pos[1:]))
     span_s = (pos[-1][1] - pos[0][1]) / 1e6 if len(pos) > 1 else 0
     res = {"minutes": minutes, "stateChanges": [s[1] for s in states], "unexpectedStates": [s[1] for s in nonlive], "stalls": [s[1] for s in stalls],

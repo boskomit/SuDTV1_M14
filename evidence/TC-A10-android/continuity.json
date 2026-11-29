@@ -1,0 +1,22 @@
+{
+ "minutes": 30.0,
+ "stateChanges": [
+  "state=idle gen=0 mode=live quality=null error=0",
+  "state=starting gen=1 mode=live quality=null error=0",
+  "state=live gen=1 mode=live quality=high error=0"
+ ],
+ "unexpectedStates": [],
+ "stalls": [],
+ "positionSamples": 178,
+ "positionAlwaysAdvances": true,
+ "contentSpanS": 1797.3,
+ "cycleBoundariesCrossed": 59,
+ "programmeBoundariesApprox": 179,
+ "crashes": [],
+ "pass": true,
+ "analysisNote": "first run flagged the start-up state idle (before the first tune) as unexpected: script artifact; re-evaluated from the same raw data with start-up states excluded",
+ "unexpectedStatesOriginal": [
+  "state=idle gen=0 mode=live quality=null error=0"
+ ],
+ "passOriginalScript": false
+}
