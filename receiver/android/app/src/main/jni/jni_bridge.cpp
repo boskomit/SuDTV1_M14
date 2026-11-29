@@ -63,7 +63,7 @@ class JniSink : public IEventSink {
            {"quality", s.quality ? json(*s.quality == Quality::High ? "high" : "low") : json(nullptr)},
            {"mode", s.mode == Mode::Live ? "live" : "rewind"},
            {"presentedUs", s.presentedUs ? json(*s.presentedUs) : json(nullptr)}, {"delayUs", s.delayUs ? json(*s.delayUs) : json(nullptr)},
-           {"error", int(s.error)}, {"notice", int(s.notice)}, {"desired", s.desiredService}, {"volume", vol}, {"muted", muted}};
+           {"error", int(s.error)}, {"notice", int(s.notice)}, {"noticeSeq", s.noticeSeq}, {"desired", s.desiredService}, {"volume", vol}, {"muted", muted}};
     call(mSnap_, j.dump());
   }
   void onCatalogue(const CatalogueData& c, const MetadataStatus& st) override {

@@ -36,7 +36,10 @@ struct GstPlaybackConfig {
   uint64_t playbackQueueNs = 500000000;  // playback queue limit (TR-25)
   // Test instrumentation (TR-28/TC-I04): called at the frame's presentation instant with the decoded luma plane and the
   // content position the adapter estimated for it. Never used by the product path.
-  std::function<void(uint64_t gen, int64_t contentUsEstimate, const uint8_t* luma, int width, int height, int stride)> frameProbe;
+  std::function<void(uint64_t gen, int64_t contentUsEstimate, const uint8_t* luma, int width, int height, int stride, int64_t presentationMonoUs)> frameProbe;
+  bool frameProbeAll = false;   // probe every frame instead of ~5 per second (A/V synchronization measurement)
+  // Decoded audio (F32LE interleaved) with the pipeline-clock instant at which the first frame of the buffer is presented.
+  std::function<void(uint64_t gen, int64_t presentationMonoUs, int rate, int channels, const float* samples, int frames)> audioProbe;
   std::function<HttpResult(const std::string& url, int timeoutMs, const std::atomic<bool>* cancel)> httpGet;  // default: libcurl
 };
 

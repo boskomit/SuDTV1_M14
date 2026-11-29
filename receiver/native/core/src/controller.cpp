@@ -45,6 +45,7 @@ Snapshot Controller::snapshot() const {
   s.generation = gen_;
   s.error = error_;
   s.notice = notice_;
+  s.noticeSeq = noticeSeq_;
   s.desiredService = desired_;
   if (active_ && (state_ == State::Live || state_ == State::Rewind)) {
     s.active = active_->service;
@@ -125,15 +126,15 @@ void Controller::rewind(int64_t steps) {
   if (state_ != State::Live && state_ != State::Rewind) return;
   auto p = presentedNow();
   auto live = liveNow();
-  if (!p || !live) { notice_ = Notice::TimingUnavailable; return; }  // never fabricate a position
+  if (!p || !live) { notice_ = Notice::TimingUnavailable; ++noticeSeq_; return; }  // never fabricate a position
   auto t = computeRewindTarget(*p, steps, *live);
   notice_ = Notice::None;
   if (t.outcome == RewindOutcome::Invalid) return;
   if (t.outcome == RewindOutcome::NoEarlierContent) {
-    notice_ = Notice::NoEarlierContent;
+    notice_ = Notice::NoEarlierContent; ++noticeSeq_;
     return;
   }
-  if (t.outcome == RewindOutcome::Clamped) notice_ = Notice::BoundaryReached;
+  if (t.outcome == RewindOutcome::Clamped) { notice_ = Notice::BoundaryReached; ++noticeSeq_; }
   previous_ = active_;
   if (previous_) previous_->presentedUs = *p;
   initiate(OpKind::Rewind, active_->service, active_->quality, Mode::Rewind,

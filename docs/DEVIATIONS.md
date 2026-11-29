@@ -1,11 +1,19 @@
-# Documented deviations and findings (actual, not hidden)
+# Compliance record: what differs from the specification and what the environment forced
 
-| # | Baseline says | What was done | Why / status |
+Rule followed: implementation 1:1 with the approved TR/design. Earlier deviations introduced by the implementer (Kotlin metadata
+cache, hand-written HTTP client, decodebin-only pipeline, in-Kotlin clock sampling, Kotlin volume model, 4 s digit timeout, stale
+request ids, config split between processes, etc.) were removed; see git history. What remains is environmental or a documented
+engineering decision inside the delegated space.
+
+| # | Item | Status | Reason / evidence |
 |---|---|---|---|
-| 1 | TR-15: libcurl + SQLite native metadata adapter | Metadata HTTP client, validation and last-valid-snapshot file cache are in Kotlin (`Metadata.kt`); freshness policy 24 h / 6 h, 5 s deadline, atomic replace | Time. The portable core still owns arbitration/timeline/PSI. Needs team approval or a later move into C++ (`IMetadataClient`/`ICache` ports not yet implemented) |
-| 2 | TR-02: JDK 17, API 28 x86_64 AVD | JDK 21, API 36 x86 (32-bit) TV AVD | Only TV image offered by sdkmanager; recorded in evidence |
-| 3 | Design: RTSP 8554 | RTSP on 8556 | Emulator gRPC occupies host 8554 |
-| 4 | TR-24: parser branch own worker | PSI parsing runs on the leaky queue's streaming thread (bounded 2 MiB, leaky=downstream) | Equivalent isolation from playback; no separate worker thread |
-| 5 | TR-28: actual render timestamp | Clock-scheduled callback at the sink pad's running time | Not a render-sink instrument; must be validated against visible timecode (NOT VERIFIABLE until then) |
-| 6 | TR-21 anchor via REST host | Anchor served by the streaming process on loopback :8081 and read directly by the receiver (emulator reaches it through 10.0.2.2) | A LAN device would need the metadata process to proxy it |
-| 7 | TR-20 RTP/UDP | Emulator NAT blocks host->guest UDP unless forwarded; fixed client ports 5000/5001 + emulator console `redir add udp:5000:5000`, `udp:5001:5001` | Transport is unchanged (UDP unicast) |
+| 1 | TR-02 runtime image: API 36 x86 (32-bit) TV AVD instead of the API 28 x86_64 *candidate* | Allowed by TR-02 ("select an available TIF-capable image by the feasibility gate, not by API number alone") | The only Android TV image offered by sdkmanager here. Fingerprint in `evidence/environment.md` |
+| 2 | TR-24 "prefer MediaCodec, software fallback if verified" | Fallback in effect, verified | `first_frame ... decoders=decodebin,avdec_aac,decodebin,avdec_h264` trace on the emulator: decodebin does not select an `amcviddec` element on this image; MediaCodec AAC fails Codec2 configuration ("failed config"), so AAC is software (`mediaCodecAudio=false`) |
+| 3 | Design candidate RTSP port 8554 | 8556 | The Android emulator's gRPC endpoint occupies host port 8554. All ports are configuration |
+| 4 | TR-20 RTP over UDP into the emulator | Unchanged transport, needs a UDP redirect | `adb emu redir add udp:5000:5000` / `5001` (receiver uses a fixed client port pair); documented in `docs/ANDROID.md` |
+| 5 | Build path | ndk-build (required by the GStreamer Android SDK) cannot handle spaces in paths | `scripts/build_android.sh` mirrors sources to `~/.m14-build` |
+| 6 | Dependency hashes | Trust-on-first-use (curl); json.hpp and SQLite hashes matched the values recalled; PGP signatures not verified | `scripts/fetch_deps.sh` |
+| 7 | JDK | JDK 17 (Temurin tarball in `~/jdk17`) used by `build_android.sh` | TR-02 |
+| 8 | Screenshots of the picture | `adb screencap` cannot capture TvView's secure surface; picture confirmed visually by the user; HUD/dialogs are captured | independent position evidence comes from the burned-in timecode on the host path |
+| 9 | Anchor access | Receiver reads anchors through the REST process' read-only projection (`GET /v1/playback-anchors/{id}`), which proxies the streaming process | TR-21 allows either |
+| 10 | NFR-14/NFR-18 etc. on Android | Measured on the host runtime where an independent oracle exists; Android runs record latency/stability only | see `evidence/STATUS.md` |

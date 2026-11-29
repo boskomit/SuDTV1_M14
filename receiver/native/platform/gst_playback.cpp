@@ -112,7 +112,7 @@ struct GstPlayback::Impl {
   // ---- presentation observation (TR-28) ----
   // A buffer arriving at the sink pad is not presentation. The frame is reported from a callback on the
   // pipeline clock at its scheduled render instant. Validated against the visible timecode (host tests).
-  struct Pending { Impl* self; std::shared_ptr<Sess> s; std::shared_ptr<std::atomic<bool>> closed; int64_t pts; GstBuffer* buf; GstCaps* caps; };
+  struct Pending { Impl* self; std::shared_ptr<Sess> s; std::shared_ptr<std::atomic<bool>> closed; int64_t pts; GstBuffer* buf; GstCaps* caps; GstClockTime when; };
 
   // Content position (us on the broadcast timeline) of the frame whose decoder-side PTS is `pts`; s->mx must be held.
   static bool mapContent(const Sess* s, int64_t pts, int64_t* out) {
@@ -213,7 +213,7 @@ struct GstPlayback::Impl {
         if (est >= 0 && p->caps && gst_video_info_from_caps(&vi, p->caps)) {
           GstVideoFrame vf;
           if (gst_video_frame_map(&vf, &vi, p->buf, GST_MAP_READ)) {
-            p->self->cfg.frameProbe(p->s->gen, est, static_cast<const uint8_t*>(GST_VIDEO_FRAME_PLANE_DATA(&vf, 0)), GST_VIDEO_FRAME_WIDTH(&vf), GST_VIDEO_FRAME_HEIGHT(&vf), GST_VIDEO_FRAME_PLANE_STRIDE(&vf, 0));
+            p->self->cfg.frameProbe(p->s->gen, est, static_cast<const uint8_t*>(GST_VIDEO_FRAME_PLANE_DATA(&vf, 0)), GST_VIDEO_FRAME_WIDTH(&vf), GST_VIDEO_FRAME_HEIGHT(&vf), GST_VIDEO_FRAME_PLANE_STRIDE(&vf, 0), int64_t(p->when / 1000));
             gst_video_frame_unmap(&vf);
           }
         }
@@ -234,7 +234,7 @@ struct GstPlayback::Impl {
     GstBuffer* b = GST_PAD_PROBE_INFO_BUFFER(info);
     if (!GST_BUFFER_PTS_IS_VALID(b)) return GST_PAD_PROBE_OK;
     const int64_t ptsUs = int64_t(GST_BUFFER_PTS(b) / 1000);
-    if (s->scheduledOnce && ptsUs - s->lastScheduledPts < 200000) return GST_PAD_PROBE_OK;  // throttle to ~5 Hz
+    if (s->scheduledOnce && ptsUs - s->lastScheduledPts < 200000 && !self->cfg.frameProbeAll) return GST_PAD_PROBE_OK;  // throttle to ~5 Hz
     s->scheduledOnce = true; s->lastScheduledPts = ptsUs;
     GstElement* sink = s->vsink;
     GstClock* clk = gst_element_get_clock(sink);
@@ -255,7 +255,7 @@ struct GstPlayback::Impl {
     GstClockID id = gst_clock_new_single_shot_id(clk, when);
     GstBuffer* keep = nullptr; GstCaps* kcaps = nullptr;
     if (self->cfg.frameProbe) { keep = gst_buffer_ref(b); kcaps = gst_pad_get_current_caps(pad); }
-    auto* pend = new Pending{self, s, self->closed, ptsUs, keep, kcaps};
+    auto* pend = new Pending{self, s, self->closed, ptsUs, keep, kcaps, when};
     if (gst_clock_id_wait_async(id, onClock, pend, nullptr) != GST_CLOCK_OK) { gst_clock_id_unref(id); if (pend->buf) gst_buffer_unref(pend->buf); if (pend->caps) gst_caps_unref(pend->caps); delete pend; }
     gst_object_unref(clk);
     tryValidate(self, s);
@@ -304,15 +304,47 @@ struct GstPlayback::Impl {
       gst_object_unref(sp);
       self->trace(s, "video_chain", std::string("decoder caps ") + name);
     } else if (g_str_has_prefix(name, "audio/")) {
-      std::string d = std::string("audioconvert ! audioresample ! volume name=vol ! ") + (self->cfg.fakeSinks ? "fakesink sync=true" : "autoaudiosink");
+      std::string d = std::string("audioconvert ! audioresample ! ") + (self->cfg.fakeSinks ? "audio/x-raw,format=F32LE ! " : "") + "volume name=vol ! " + (self->cfg.fakeSinks ? "fakesink name=asink sync=true" : "autoaudiosink");
       GstElement* chain = gst_parse_bin_from_description(d.c_str(), TRUE, &err);
       linkChain(bin, pad, chain);
       s->volume = gst_bin_get_by_name(GST_BIN(chain), "vol");
       if (s->volume) g_object_set(s->volume, "volume", double(self->gain.load()), nullptr);
+      if (self->cfg.fakeSinks && self->cfg.audioProbe) {
+        GstElement* as = gst_bin_get_by_name(GST_BIN(bin), "asink");
+        if (as) { auto* ud = new void*[2]{self, s}; GstPad* ap = gst_element_get_static_pad(as, "sink"); gst_pad_add_probe(ap, GST_PAD_PROBE_TYPE_BUFFER, onAudioBuffer, ud, nullptr); gst_object_unref(ap); gst_object_unref(as); }
+      }
     }
     if (err) { self->trace(s, "chain_error", err->message); g_error_free(err); }
     gst_caps_unref(caps);
     gst_object_unref(bin);
+  }
+
+  // Audio presentation instants for the A/V synchronization measurement (test instrumentation only).
+  static GstPadProbeReturn onAudioBuffer(GstPad* pad, GstPadProbeInfo* info, gpointer user) {
+    auto* self = static_cast<Impl*>(static_cast<void**>(user)[0]);
+    auto* s = static_cast<Sess*>(static_cast<void**>(user)[1]);
+    if (!self->cfg.audioProbe || s->stop) return GST_PAD_PROBE_OK;
+    GstBuffer* b = GST_PAD_PROBE_INFO_BUFFER(info);
+    GstEvent* seg = gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0);
+    GstCaps* caps = gst_pad_get_current_caps(pad);
+    GstClock* clk = s->volume ? gst_element_get_clock(s->volume) : nullptr;
+    if (seg && caps && clk && GST_BUFFER_PTS_IS_VALID(b)) {
+      const GstSegment* sg; gst_event_parse_segment(seg, &sg);
+      GstClockTime rt = gst_segment_to_running_time(sg, GST_FORMAT_TIME, GST_BUFFER_PTS(b));
+      const GstStructure* st = gst_caps_get_structure(caps, 0);
+      int rate = 0, ch = 0; gst_structure_get_int(st, "rate", &rate); gst_structure_get_int(st, "channels", &ch);
+      const gchar* fmt = gst_structure_get_string(st, "format");
+      GstMapInfo m;
+      if (rate > 0 && ch > 0 && fmt && std::string(fmt) == "F32LE" && gst_buffer_map(b, &m, GST_MAP_READ)) {
+        GstClockTime when = gst_element_get_base_time(s->volume) + rt;
+        self->cfg.audioProbe(s->gen, int64_t(when / 1000), rate, ch, reinterpret_cast<const float*>(m.data), int(m.size / (sizeof(float) * ch)));
+        gst_buffer_unmap(b, &m);
+      }
+    }
+    if (seg) gst_event_unref(seg);
+    if (caps) gst_caps_unref(caps);
+    if (clk) gst_object_unref(clk);
+    return GST_PAD_PROBE_OK;
   }
 
   // Records the decoder-side (tsdemux) video timestamps; the demux output precedes parser and decoder, so frames the

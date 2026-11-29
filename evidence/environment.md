@@ -7,3 +7,5 @@
 - Emulator: Television_1080p, system-images android-36 android-tv x86, fingerprint google/sdk_google_atv_x86/emulator_x86_arm:16/BT2A.260319.001/15058170:user/dev-keys,
   KVM acceleration, swiftshader GL, audio disabled (-no-audio).
 - Decoders: libav software decoders (MediaCodec path demoted; not verified on this image).
+- JDK 17.0.21.1 Temurin (build_android.sh); libcurl 8.10.1, SQLite 3.46.1, nlohmann/json 3.11.3 (scripts/fetch_deps.sh).
+- Android native deps: libcurl static (cmake + NDK toolchain, x86), SQLite amalgamation compiled in, GStreamer 1.24.13 static plugins.

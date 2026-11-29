@@ -39,7 +39,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private var lastActive: String? = null
     private var delayText = ""
     private var qualityText = ""
-    private var lastNotice = 0
+    private var lastNoticeSeq = 0
     private val modelListener = ReceiverHost.Listener { kind -> main.post { onModelChanged(kind) } }
     private val hideInfo = Runnable { v(R.id.panelInfo).visibility = View.GONE; if (ui == Ui.INFO) ui = Ui.NORMAL }
     private val hideNotice = Runnable { v(R.id.txtNotice).visibility = View.GONE }
@@ -110,7 +110,14 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         } else if (s.state == "unavailable") {
             showError(errorText(s.error))
         }
-        if (s.notice != lastNotice) { lastNotice = s.notice; if (s.notice != 0) showNotice(if (s.notice == 1) "Start of available history reached" else "No earlier content available") }
+        if (s.noticeSeq != lastNoticeSeq) {
+            lastNoticeSeq = s.noticeSeq
+            when (s.notice) {
+                1 -> showNotice("Start of available history reached")
+                2 -> showNotice("No earlier content available")
+                3 -> showNotice("Live position unknown - try again in a moment")
+            }
+        }
         updateHud()
     }
 
@@ -162,7 +169,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         when (ui) {
             Ui.REWIND -> { title = "Rewind"; body = "Go back  ${hms(rewindSteps * 30L)}"; hint = "Left: +30 s   Right: −30 s   Enter: confirm   Esc: cancel" }
             Ui.QUALITY -> { title = "Quality"; body = listOf("High", "Low").mapIndexed { i, s -> (if (i == dialogIndex) "▶ " else "   ") + s + (if ((i == 0) == (snap.quality == "high")) "   (active)" else "") }.joinToString("\n"); hint = "Up/Down: choose   Enter: select   Esc: close" }
-            Ui.LIST -> { title = "Services"; val s = services(); body = window(s.map { "${it.number}  ${it.name}" }); hint = "Up/Down: choose   Enter: tune   Esc: close" }
+            Ui.LIST -> { title = "Services" + (if (ReceiverHost.catalogueStale) " (stale - last valid list)" else ""); val s = services(); body = window(s.map { "${it.number}  ${it.name}" }); hint = "Up/Down: choose   Enter: tune   Esc: close" }
             Ui.GUIDE -> {
                 val id = snap.active ?: snap.desired
                 val svc = services().firstOrNull { it.id == id }

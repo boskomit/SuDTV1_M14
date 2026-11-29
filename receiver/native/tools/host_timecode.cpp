@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
   Sink sink; SessionConfig cfg;
   cfg.metadataBase = "http://" + host + ":8080"; cfg.dbPath = ":memory:"; cfg.sessionToken = "tc" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clk::now().time_since_epoch()).count() % 100000);
   cfg.gst.anchorBase = cfg.metadataBase; cfg.gst.fakeSinks = true; cfg.gst.preferMediaCodec = false;
-  cfg.gst.frameProbe = [](uint64_t g, int64_t est, const uint8_t* y, int w, int h, int stride) {
+  cfg.gst.frameProbe = [](uint64_t g, int64_t est, const uint8_t* y, int w, int h, int stride, int64_t) {
     int64_t o = oracle(y, w, h, stride, est); if (o < 0) return;
     std::lock_guard<std::mutex> l(pm); probes.push_back({wall(), g, est, o}); };
   {
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::seconds(2));
     auto aq = since(wQ); std::vector<Probe> lowp; for (auto& p : aq) if (p.gen > genQ) lowp.push_back(p);
     if (!lowp.empty()) { double d = std::fabs(double(lowp.front().oracleUs - refQ)) / 1e6;
-      CHECK(d <= 2.0 + 2.5, "NFR-10: first frame of the new variant is %.3f s from the position at selection (limit 2 s excl. switch time ~2.5 s)", d); }
+      CHECK(d <= 2.0, "NFR-10: first frame of the new variant is %.3f s from the position at selection (limit 2 s)", d); }
     // Go Live and live lag against the independent live position (NFR-13: 0..5 s)
     rt.goLive();
     CHECK(waitFor([&] { return sink.get().state == State::Live; }, 10000), "go live");

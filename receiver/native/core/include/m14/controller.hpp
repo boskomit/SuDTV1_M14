@@ -53,6 +53,7 @@ struct Snapshot {
   std::optional<int64_t> delayUs;  // only in Rewind mode
   ErrorCode error = ErrorCode::None;
   Notice notice = Notice::None;
+  uint32_t noticeSeq = 0;   // increments every time a notice is raised, so a repeated notice is shown again
   std::string desiredService;
 };
 
@@ -156,6 +157,7 @@ class Controller {
   Quality preferred_ = Quality::High;
   ErrorCode error_ = ErrorCode::None;
   Notice notice_ = Notice::None;
+  uint32_t noticeSeq_ = 0;
   bool restoring_ = false;
   std::vector<InitiationRecord> log_;
 };

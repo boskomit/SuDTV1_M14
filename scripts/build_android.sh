@@ -5,6 +5,10 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 B="${M14_BUILD_DIR:-$HOME/.m14-build}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+# TR-02: JDK 17 (Temurin tarball extracted to ~/jdk17; set M14_JAVA_HOME to override)
+J17="${M14_JAVA_HOME:-$(ls -d "$HOME"/jdk17/jdk-17* 2>/dev/null | head -1)}"
+[ -n "$J17" ] && export JAVA_HOME="$J17" && export PATH="$J17/bin:$PATH"
+java -version 2>&1 | head -1
 export GSTREAMER_ROOT_ANDROID="${GSTREAMER_ROOT_ANDROID:-$HOME/Android/gstreamer-sdk}"
 mkdir -p "$B"
 export M14_DEPS_DIR="${M14_DEPS_DIR:-$B/deps}"

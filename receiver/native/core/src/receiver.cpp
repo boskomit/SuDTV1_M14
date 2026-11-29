@@ -164,7 +164,7 @@ void Receiver::publish(bool force) {
   Snapshot s = ctl_->snapshot();
   std::ostringstream k;
   k << int(s.state) << '|' << s.generation << '|' << (s.active ? *s.active : "") << '|' << (s.quality ? int(*s.quality) : -1) << '|'
-    << int(s.mode) << '|' << int(s.error) << '|' << int(s.notice) << '|' << s.desiredService << '|' << volume_ << '|' << muted_;
+    << int(s.mode) << '|' << int(s.error) << '|' << int(s.notice) << '|' << s.noticeSeq << '|' << s.desiredService << '|' << volume_ << '|' << muted_;
   const int64_t now = clock_.nowUs();
   const std::string key = k.str();
   const bool changed = key != lastKey_;
