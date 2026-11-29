@@ -25,6 +25,7 @@ class IptvSession(private val ctx: Context, private val inputId: String) : TvInp
     @Volatile private var released = false
     private var lastGen = -1L
     private var lastStable = false
+    private var lastLogged = ""
 
     init {
         ReceiverHost.ensure(ctx)
@@ -69,6 +70,8 @@ class IptvSession(private val ctx: Context, private val inputId: String) : TvInp
     /** Called by the host with each native snapshot. */
     fun onSnapshot(s: PlaybackSnapshot) {
         if (released) return
+        val key = "${s.state}/${s.generation}/${s.error}"
+        if (key != lastLogged) { lastLogged = key; Log.i("M14STATE", "state=${s.state} gen=${s.generation} mode=${s.mode} quality=${s.quality} error=${s.error}") }
         main.post {
             if (released) return@post
             if (s.stable && (!lastStable || s.generation != lastGen)) { Log.i("M14EVT", "presented gen=${s.generation} mode=${s.mode} quality=${s.quality} svc=${s.active}"); notifyVideoAvailable() }

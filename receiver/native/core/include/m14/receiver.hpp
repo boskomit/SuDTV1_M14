@@ -73,6 +73,8 @@ class Receiver {
   int64_t lastPublishMono_ = 0;
   std::string lastKey_;
   uint64_t lastPsiGen_ = 0;
+  int64_t lastSampleMono_ = 0, lastPositionTraceMono_ = 0;
+  uint64_t lastSampleGen_ = 0;
 };
 
 }  // namespace m14

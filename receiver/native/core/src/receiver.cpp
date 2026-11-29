@@ -137,7 +137,15 @@ void Receiver::onRendered(uint64_t g, int64_t c) {
   trace("render", g, "content_us=" + std::to_string(c));
   publish(true);
 }
-void Receiver::onSample(uint64_t g, int64_t c) { if (!released_) ctl_->onPresentedSample(g, c); }
+void Receiver::onSample(uint64_t g, int64_t c) {
+  if (released_) return;
+  const int64_t now = clock_.nowUs();
+  // Continuity instrumentation (TR-34, NFR-21): a gap between presented-position samples above 3 s is recorded.
+  if (lastSampleMono_ && g == lastSampleGen_ && now - lastSampleMono_ > 3000000) trace("stall", g, "gap_us=" + std::to_string(now - lastSampleMono_));
+  if (now - lastPositionTraceMono_ >= 10000000) { lastPositionTraceMono_ = now; trace("position", g, "content_us=" + std::to_string(c)); }
+  lastSampleMono_ = now; lastSampleGen_ = g;
+  ctl_->onPresentedSample(g, c);
+}
 void Receiver::onFailed(uint64_t g, ErrorCode code) {
   if (released_) return;
   trace("error", g, "code=" + std::to_string(int(code)));
