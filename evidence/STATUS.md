@@ -12,3 +12,8 @@ Environment: Ubuntu 24.04, g++ 13.3, CMake 3.28, ASan+UBSan build, ffmpeg/ffprob
 
 Not yet built: RTSP/streaming server (needs GStreamer dev packages), metadata server,
 Android app/JNI (needs NDK, cmdline-tools, GStreamer Android SDK). No feasibility gate has run.
+
+## Update: servers
+| TC-U02 asset index | PASS (host) | `ctest` in build/streaming |
+| TC-I01 (metadata, python profile) | PARTIAL PASS (host) | pytest: OpenAPI schema validation, independent EPG oracle, 404/503. Not yet run against a live streaming authority end to end by a script |
+| TC-G03/I03 | PARTIAL | see evidence/TC-G03-partial/result.md |

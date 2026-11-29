@@ -11,3 +11,5 @@ __pycache__/
 .venv/
 evidence/**/capture*
 evidence/**/*.ts
+servers/metadata/.venv/
+.pytest_cache/
