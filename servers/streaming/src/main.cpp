@@ -325,7 +325,7 @@ void httpLoop(int port) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string cfgPath = "config/broadcast.json"; int rtspPort = 8554, httpPort = 8081;
+  std::string cfgPath = "config/broadcast.json"; int rtspPort = 8556, httpPort = 8081;
   for (int i = 1; i < argc - 1; i += 2) {
     std::string k = argv[i], v = argv[i + 1];
     if (k == "--config") cfgPath = v; else if (k == "--media") G.mediaDir = v;

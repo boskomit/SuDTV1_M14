@@ -131,7 +131,7 @@ def main():  # pragma: no cover
     ap.add_argument("--config", default="config/broadcast.json")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--host", default="0.0.0.0")
-    ap.add_argument("--rtsp-base", default=os.environ.get("M14_RTSP_BASE", "rtsp://10.0.2.2:8554"))
+    ap.add_argument("--rtsp-base", default=os.environ.get("M14_RTSP_BASE", "rtsp://10.0.2.2:8556"))
     ap.add_argument("--clock-url", default="http://127.0.0.1:8081/v1/clock")
     a = ap.parse_args()
     uvicorn.run(create_app(Config.load(a.config, a.rtsp_base), http_clock(a.clock_url)), host=a.host, port=a.port)

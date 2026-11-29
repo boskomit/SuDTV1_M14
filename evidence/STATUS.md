@@ -17,3 +17,5 @@ Android app/JNI (needs NDK, cmdline-tools, GStreamer Android SDK). No feasibilit
 | TC-U02 asset index | PASS (host) | `ctest` in build/streaming |
 | TC-I01 (metadata, python profile) | PARTIAL PASS (host) | pytest: OpenAPI schema validation, independent EPG oracle, 404/503. Not yet run against a live streaming authority end to end by a script |
 | TC-G03/I03 | PARTIAL | see evidence/TC-G03-partial/result.md |
+
+Note: RTSP port is 8556 (not the design's candidate 8554) because the Android emulator's gRPC endpoint occupies host port 8554. Ports are configurable.

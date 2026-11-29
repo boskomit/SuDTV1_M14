@@ -1,0 +1,48 @@
+  log: gen=1 start rtsp://127.0.0.1:8556/v1/play/svc-one/high/host-r1/live
+  log: gen=1 decodebin pad video/x-raw
+  log: gen=1 decodebin pad audio/x-raw
+  log: gen=1 first presented video frame pts_us=1269545
+[86009] RENDERED gen=1 content=246.000s
+PSI gen=1 {"generation":1,"patVersion":0,"pmtVersion":0,"programs":[{"program":1,"pmtPid":32}],"selectedProgram":1,"pcrPid":256,"streams":[{"pid":256,"streamType":27},{"pid":257,"streamType":15}],"status":"valid"}
+ok   waitState(State::Live, 10000): live starts (2230 ms)
+ok   s.state == State::Live && *s.active == "svc-one": stable live on svc-one
+  log: gen=1 released
+  log: gen=2 start rtsp://127.0.0.1:8556/v1/play/svc-one/high/host-r2/at/224041284
+  log: gen=2 decodebin pad video/x-raw
+  log: gen=2 decodebin pad audio/x-raw
+  log: gen=2 first presented video frame pts_us=1260061
+[96202] RENDERED gen=2 content=224.000s
+PSI gen=2 {"generation":2,"patVersion":0,"pmtVersion":0,"programs":[{"program":1,"pmtPid":32}],"selectedProgram":1,"pcrPid":256,"streams":[{"pid":256,"streamType":27},{"pid":257,"streamType":15}],"status":"valid"}
+ok   waitState(State::Rewind, 10000): rewind presents (2192 ms)
+ok   s.state == State::Rewind && delay > 27 && delay < 40: delay behind live = 34.9 s (expect ~30 + switch time)
+  log: gen=2 released
+  log: gen=3 start rtsp://127.0.0.1:8556/v1/play/svc-one/low/host-r3/at/228010995
+  log: gen=3 decodebin pad video/x-raw
+  log: gen=3 decodebin pad audio/x-raw
+  log: gen=3 first presented video frame pts_us=1252056
+[2409] RENDERED gen=3 content=228.000s
+PSI gen=3 {"generation":3,"patVersion":0,"pmtVersion":0,"programs":[{"program":1,"pmtPid":32}],"selectedProgram":1,"pcrPid":256,"streams":[{"pid":256,"streamType":27},{"pid":257,"streamType":15}],"status":"valid"}
+ok   waitState(State::Rewind, 10000): quality switch in rewind keeps rewind mode
+ok   s.quality && *s.quality == Quality::Low: quality indicator Low after actual presentation
+ok   delay > 27 && delay < 45: delay after quality switch 37.0 s
+  log: gen=3 released
+  log: gen=4 start rtsp://127.0.0.1:8556/v1/play/svc-one/low/host-r4/live
+  log: gen=4 decodebin pad video/x-raw
+  log: gen=4 decodebin pad audio/x-raw
+  log: gen=4 first presented video frame pts_us=1260520
+[7630] RENDERED gen=4 content=268.000s
+PSI gen=4 {"generation":4,"patVersion":0,"pmtVersion":0,"programs":[{"program":1,"pmtPid":32}],"selectedProgram":1,"pcrPid":256,"streams":[{"pid":256,"streamType":27},{"pid":257,"streamType":15}],"status":"valid"}
+ok   waitState(State::Live, 10000): go live returns to Live
+ok   s.mode == Mode::Live && s.quality && *s.quality == Quality::Low: live keeps quality Low
+  log: gen=4 released
+  log: gen=5 start rtsp://127.0.0.1:8556/v1/play/svc-two/low/host-r5/live
+  log: gen=5 decodebin pad video/x-raw
+  log: gen=5 decodebin pad audio/x-raw
+  log: gen=5 first presented video frame pts_us=1264889
+[11844] RENDERED gen=5 content=272.000s
+PSI gen=5 {"generation":5,"patVersion":0,"pmtVersion":0,"programs":[{"program":1,"pmtPid":32}],"selectedProgram":1,"pcrPid":256,"streams":[{"pid":256,"streamType":27},{"pid":257,"streamType":15}],"status":"valid"}
+ok   waitState(State::Live, 10000): zap to svc-two
+ok   s.active && *s.active == "svc-two": active svc-two
+  log: gen=5 released
+ok   json_i64(h.body, "activeSessions") == 0: no active server sessions after release: {"activeSessions":0,"epochUtcMs":1795964732205,"instance":"e2e1","livePositionUs":276528081,"serverUtcMs":1795965008733}
+HOST E2E OK

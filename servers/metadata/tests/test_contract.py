@@ -11,7 +11,7 @@ from m14meta.app import Config, create_app, DAY_MS
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OPENAPI = json.loads((ROOT / "specification/design/contracts/openapi.json").read_text())
-CFG = Config.load(str(ROOT / "config/broadcast.json"), "rtsp://10.0.2.2:8554")
+CFG = Config.load(str(ROOT / "config/broadcast.json"), "rtsp://10.0.2.2:8556")
 EPOCH = 1_700_000_000_000
 NOW = EPOCH + 5 * 3600 * 1000 + 777
 
@@ -36,7 +36,7 @@ def test_catalogue_schema_and_invariants():
     assert len({s["id"] for s in j["services"]}) == len(j["services"])
     for s in j["services"]:
         assert [v["id"] for v in s["variants"]] == ["high", "low"]
-        assert s["variants"][0]["rtspUri"] == f"rtsp://10.0.2.2:8554/v1/play/{s['id']}/high"
+        assert s["variants"][0]["rtspUri"] == f"rtsp://10.0.2.2:8556/v1/play/{s['id']}/high"
     assert j["broadcastInstanceId"] == "inst-1" and j["epochUtcMs"] == EPOCH
 
 
