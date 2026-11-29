@@ -20,6 +20,7 @@ struct EsInfo {
 
 struct PsiResult {
   uint64_t generation = 0;
+  std::string requestId, service, quality;   // stream attribution (TR-27)
   std::vector<std::pair<uint16_t, uint16_t>> programs;  // program -> PMT PID (excl. program 0)
   std::optional<uint16_t> networkPid;                   // program 0 entry, not a PMT mapping
   uint16_t selectedProgram = 0;
@@ -46,6 +47,8 @@ class PsiAssembler {
 
   // Purge all partial state and results; stale data never crosses generations.
   void reset(uint64_t generation);
+  // Attribute results to the operation that produced the stream (TR-27).
+  void setContext(std::string requestId, std::string service, std::string quality);
 
   // Feed arbitrary-sized chunks of the received TS. Chunks need not be
   // 188-aligned; leftover bytes are retained for the next call.
@@ -61,6 +64,11 @@ class PsiAssembler {
   void signalDiscontinuity();
 
  private:
+  struct PatSet {                       // multi-section PAT assembly (section_number/last_section_number)
+    bool active = false; uint8_t version = 0, last = 0;
+    std::map<uint8_t, std::vector<std::pair<uint16_t, uint16_t>>> parts;
+    std::map<uint8_t, std::optional<uint16_t>> net;
+  };
   struct PidState {
     std::vector<uint8_t> buf;
     bool active = false;       // a section start has been seen
@@ -94,6 +102,8 @@ class PsiAssembler {
   uint16_t pcrPid_ = 0;
   std::vector<EsInfo> es_;
   std::optional<PsiResult> result_;
+  PatSet patSet_;
+  std::string reqId_, svc_, qual_;
 };
 
 }  // namespace m14

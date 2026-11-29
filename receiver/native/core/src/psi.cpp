@@ -33,7 +33,8 @@ uint32_t mpegCrc32(const uint8_t* d, size_t n) {
 
 std::string PsiResult::toJson() const {
   std::ostringstream o;
-  o << "{\"generation\":" << generation << ",\"patVersion\":" << int(patVersion)
+  o << "{\"generation\":" << generation << ",\"requestId\":\"" << requestId << "\",\"service\":\"" << service
+    << "\",\"quality\":\"" << quality << "\",\"patVersion\":" << int(patVersion)
     << ",\"pmtVersion\":" << int(pmtVersion) << ",\"programs\":[";
   for (size_t i = 0; i < programs.size(); ++i)
     o << (i ? "," : "") << "{\"program\":" << programs[i].first
@@ -60,8 +61,11 @@ void PsiAssembler::reset(uint64_t g) {
   patNetwork_.reset();
   selectedProgram_ = pmtPid_ = pcrPid_ = 0;
   es_.clear();
+  patSet_ = PatSet{};
   result_.reset();
 }
+
+void PsiAssembler::setContext(std::string r, std::string s, std::string q) { reqId_ = std::move(r); svc_ = std::move(s); qual_ = std::move(q); }
 
 void PsiAssembler::signalDiscontinuity() {
   ++stats_.overflowResets;
@@ -138,6 +142,7 @@ void PsiAssembler::handlePacket(const uint8_t* p) {
     }
   }
   auto& st = pids_[pid];
+  if (afc == 3 && p[4] > 0 && (p[5] & 0x80)) { st.lastCc = -1; st.buf.clear(); st.active = false; }  // discontinuity_indicator
   if (st.lastCc >= 0) {
     if (cc == st.lastCc) {  // duplicate packet (one repetition allowed)
       ++stats_.duplicates;
@@ -232,35 +237,33 @@ void PsiAssembler::onSection(uint16_t pid, const uint8_t* s, size_t len) {
 void PsiAssembler::onPat(const uint8_t* s, size_t len) {
   const uint8_t ver = (s[5] >> 1) & 0x1F;
   const uint8_t secNum = s[6], last = s[7];
-  if (secNum != 0 || last != 0) {  // multi-section PAT not supported for SPTS
-    ++stats_.invalidSections;
-    return;
-  }
+  if (secNum > last) { ++stats_.invalidSections; return; }
   const size_t body = len - 4;  // exclude CRC
-  if ((body - 8) % 4 != 0) {
-    ++stats_.invalidSections;
-    return;
-  }
+  if ((body - 8) % 4 != 0) { ++stats_.invalidSections; return; }
   std::vector<std::pair<uint16_t, uint16_t>> progs;
   std::optional<uint16_t> net;
   for (size_t i = 8; i + 4 <= body; i += 4) {
     uint16_t prog = (s[i] << 8) | s[i + 1];
     uint16_t pid = ((s[i + 2] & 0x1F) << 8) | s[i + 3];
-    if (prog == 0) net = pid;
-    else progs.emplace_back(prog, pid);
-  }
-  if (progs.empty()) {
-    ++stats_.invalidSections;
-    return;
+    if (prog == 0) net = pid; else progs.emplace_back(prog, pid);
   }
   ++stats_.sectionsAccepted;
-  if (havePat_ && ver == patVersion_ && progs == patPrograms_) return;  // repeat
+  // Section set for this version: a new version or section count restarts assembly.
+  if (!patSet_.active || patSet_.version != ver || patSet_.last != last) { patSet_ = PatSet{}; patSet_.active = true; patSet_.version = ver; patSet_.last = last; }
+  patSet_.parts[secNum] = progs;
+  patSet_.net[secNum] = net;
+  if (patSet_.parts.size() != size_t(last) + 1) return;  // wait for the remaining sections
+  std::vector<std::pair<uint16_t, uint16_t>> all; std::optional<uint16_t> allNet;
+  for (auto& kv : patSet_.parts) all.insert(all.end(), kv.second.begin(), kv.second.end());
+  for (auto& kv : patSet_.net) if (kv.second) allNet = kv.second;
+  if (all.empty()) { ++stats_.invalidSections; return; }
+  if (havePat_ && ver == patVersion_ && all == patPrograms_) return;  // repeat of the current table
   // New or changed PAT: reacquire PMT (FR-10.05).
   havePat_ = true;
   patVersion_ = ver;
-  patPrograms_ = progs;
-  patNetwork_ = net;
-  auto sel = std::min_element(progs.begin(), progs.end());
+  patPrograms_ = all;
+  patNetwork_ = allNet;
+  auto sel = std::min_element(all.begin(), all.end());
   selectedProgram_ = sel->first;
   pmtPid_ = sel->second;
   havePmt_ = false;
@@ -321,6 +324,7 @@ void PsiAssembler::maybePublish() {
   if (!havePat_ || !havePmt_) return;
   PsiResult r;
   r.generation = generation_;
+  r.requestId = reqId_; r.service = svc_; r.quality = qual_;
   r.programs = patPrograms_;
   r.networkPid = patNetwork_;
   r.selectedProgram = selectedProgram_;
