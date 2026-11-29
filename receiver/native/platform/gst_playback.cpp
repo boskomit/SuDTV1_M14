@@ -89,7 +89,12 @@ struct GstPlayback::Impl {
       gst_object_unref(s->pipeline);
       s->pipeline = nullptr; s->volume = nullptr; s->vsink = nullptr;
     }
-    if (s->psi) s->psi->stop();  // joins the parser worker; pending data is flushed away
+    if (s->psi) {
+      auto ws = s->psi->stats(); auto ps = s->psi->parserStats();
+      trace(s.get(), "psi_stats", "pushed=" + std::to_string(ws.pushedBytes) + " dropped=" + std::to_string(ws.droppedBytes) + " overflow=" + std::to_string(ws.overflowEvents) +
+            " ts_packets=" + std::to_string(ps.packets) + " sync_loss=" + std::to_string(ps.syncLoss) + " cc_err=" + std::to_string(ps.continuityErrors) + " crc_err=" + std::to_string(ps.crcErrors) + " sections=" + std::to_string(ps.sectionsAccepted));
+      s->psi->stop();  // joins the parser worker; pending data is flushed away
+    }
     if (s->anchorThread.joinable()) s->anchorThread.join();
     trace(s.get(), "cleanup", "pipeline released");
   }
@@ -207,6 +212,7 @@ struct GstPlayback::Impl {
     const gchar* name = gst_structure_get_name(gst_caps_get_structure(caps, 0));
     GstElement* bin = GST_ELEMENT(gst_element_get_parent(dec));
     GError* err = nullptr;
+    self->trace(s, "decoded_pad", name);
     if (g_str_has_prefix(name, "video/")) {
       // glimagesink is a bin that accepts system and GL memory, so MediaCodec direct rendering and software output both link.
       GstElement* chain = gst_parse_bin_from_description(self->cfg.fakeSinks ? "videoconvert ! fakesink name=vsink sync=true" : "glimagesink name=vsink", TRUE, &err);
@@ -226,31 +232,6 @@ struct GstPlayback::Impl {
       if (s->volume) g_object_set(s->volume, "volume", double(self->gain.load()), nullptr);
     }
     if (err) { self->trace(s, "chain_error", err->message); g_error_free(err); }
-    gst_caps_unref(caps);
-    gst_object_unref(bin);
-  }
-
-  static void onDemuxPad(GstElement* demux, GstPad* pad, gpointer user) {
-    auto* self = static_cast<Impl*>(static_cast<void**>(user)[0]);
-    auto* s = static_cast<Sess*>(static_cast<void**>(user)[1]);
-    GstCaps* caps = gst_pad_get_current_caps(pad);
-    if (!caps) caps = gst_pad_query_caps(pad, nullptr);
-    const gchar* name = gst_structure_get_name(gst_caps_get_structure(caps, 0));
-    GstElement* bin = GST_ELEMENT(gst_element_get_parent(demux));
-    const char* desc = nullptr;
-    if (g_str_has_prefix(name, "video/x-h264")) desc = "h264parse ! decodebin name=vdec";
-    else if (g_str_has_prefix(name, "audio/mpeg")) desc = "aacparse ! decodebin name=adec";
-    if (desc) {
-      GError* err = nullptr;
-      GstElement* chain = gst_parse_bin_from_description(desc, TRUE, &err);
-      linkChain(bin, pad, chain);
-      GstElement* dec = gst_bin_get_by_name(GST_BIN(chain), g_str_has_prefix(name, "video") ? "vdec" : "adec");
-      auto* ud = new void*[2]{self, s};
-      g_signal_connect(dec, "pad-added", G_CALLBACK(onDecodedPad), ud);
-      gst_object_unref(dec);
-      self->trace(s, "demux_pad", name);
-      if (err) g_error_free(err);
-    }
     gst_caps_unref(caps);
     gst_object_unref(bin);
   }
@@ -323,7 +304,9 @@ struct GstPlayback::Impl {
     if (cfg.clientPortStart) d << " port-range=" << cfg.clientPortStart << "-" << (cfg.clientPortStart + 1);
     d << " ! rtpmp2tdepay ! tee name=t "
          "t. ! queue max-size-bytes=" << cfg.psiQueueBytes << " max-size-buffers=0 max-size-time=0 leaky=downstream ! appsink name=psi sync=false "
-         "t. ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! tsdemux name=d";
+         "t. ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! tsdemux name=d "
+         "d. ! video/x-h264 ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! h264parse ! decodebin name=vdec "
+         "d. ! audio/mpeg ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! aacparse ! decodebin name=adec";
     GError* err = nullptr;
     s->pipeline = gst_parse_launch(d.str().c_str(), &err);
     if (!s->pipeline) { std::string w = err ? err->message : "parse"; if (err) g_error_free(err); ev.onFailed(r.generation, ErrorCode::DecoderOrSurface, w); return; }
@@ -332,9 +315,11 @@ struct GstPlayback::Impl {
     GstAppSinkCallbacks cb{}; cb.new_sample = onPsiSample;
     gst_app_sink_set_callbacks(GST_APP_SINK(psink), &cb, ud, nullptr);
     gst_object_unref(psink);
-    GstElement* demux = gst_bin_get_by_name(GST_BIN(s->pipeline), "d");
-    g_signal_connect(demux, "pad-added", G_CALLBACK(onDemuxPad), ud);
-    gst_object_unref(demux);
+    for (const char* name : {"vdec", "adec"}) {  // decoded pads link to the synchronized sinks
+      GstElement* dec = gst_bin_get_by_name(GST_BIN(s->pipeline), name);
+      g_signal_connect(dec, "pad-added", G_CALLBACK(onDecodedPad), ud);
+      gst_object_unref(dec);
+    }
     GstElement* src = gst_bin_get_by_name(GST_BIN(s->pipeline), "src");
     g_signal_connect(src, "pad-added", G_CALLBACK(onRtspPad), ud);
     gst_object_unref(src);

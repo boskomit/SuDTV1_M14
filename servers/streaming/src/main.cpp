@@ -232,9 +232,19 @@ GstRTSPStatusCode preValidate(GstRTSPClient*, GstRTSPContext* ctx, gpointer) {
   if (st != GST_RTSP_STS_OK) logf("RTSP reject %d: %s (%s)", int(st), why.c_str(), ctx->uri->abspath ? ctx->uri->abspath : "?");
   return st;
 }
+// PLAY: validate again against the live edge using the session created at preparation (the PLAY context URI is the
+// aggregate control URL, not the resource path).
+GstRTSPStatusCode prePlay(GstRTSPClient*, GstRTSPContext* ctx, gpointer) {
+  if (!ctx || !ctx->media) return GST_RTSP_STS_OK;
+  GstElement* el = gst_rtsp_media_get_element(ctx->media);
+  auto* s = static_cast<Session*>(g_object_get_data(G_OBJECT(el), "m14-session"));
+  gst_object_unref(el);
+  if (s && !s->live && (s->targetUs < 0 || s->targetUs > liveUs())) { logf("RTSP reject 457 at PLAY: target %lld beyond live", (long long)s->targetUs); return GST_RTSP_STS_INVALID_RANGE; }
+  return GST_RTSP_STS_OK;
+}
 void onClientConnected(GstRTSPServer*, GstRTSPClient* c, gpointer) {
   g_signal_connect(c, "pre-describe-request", G_CALLBACK(preValidate), nullptr);
-  g_signal_connect(c, "pre-play-request", G_CALLBACK(preValidate), nullptr);
+  g_signal_connect(c, "pre-play-request", G_CALLBACK(prePlay), nullptr);
 }
 
 typedef struct { GstRTSPMediaFactory parent; } M14Factory;
