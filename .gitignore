@@ -1,0 +1,13 @@
+build/
+*.o
+.gradle/
+local.properties
+*.apk
+media/
+*.ts
+*.pcap
+*.pcapng
+__pycache__/
+.venv/
+evidence/**/capture*
+evidence/**/*.ts

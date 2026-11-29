@@ -1,0 +1,6 @@
+add_executable(test_timeline test_timeline.cpp)
+target_link_libraries(test_timeline m14_core)
+add_test(NAME TC-U01_timeline COMMAND test_timeline)
+add_executable(test_psi test_psi.cpp)
+target_link_libraries(test_psi m14_core)
+add_test(NAME TC-U03_U04_psi COMMAND test_psi)
