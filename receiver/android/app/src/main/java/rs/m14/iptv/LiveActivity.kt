@@ -1,6 +1,5 @@
 package rs.m14.iptv
 
-import android.content.ComponentName
 import android.media.tv.TvContract
 import android.media.tv.TvInputManager
 import android.media.tv.TvView
@@ -31,23 +30,17 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var tv: TvView
     private lateinit var inputId: String
-    private lateinit var repo: MetadataRepository
-    private var catalogue: Catalogue? = null
-    private var channelIds: Map<String, Long> = emptyMap()
+    private var initialTuneDone = false
     private var snap = PlaybackSnapshot.EMPTY
     private var ui = Ui.NORMAL
     private var digits = StringBuilder()
     private var rewindSteps = 1
     private var dialogIndex = 0
-    private var volume = 0.7f
-    private var muted = false
     private var lastActive: String? = null
     private var delayText = ""
     private var qualityText = ""
     private var lastNotice = 0
-    private var staleCatalogue = false
-    private val hide = Runnable { }
-    private val clearDigits = Runnable { digits.clear(); updateNumber() }
+    private val modelListener = ReceiverHost.Listener { kind -> main.post { onModelChanged(kind) } }
     private val hideInfo = Runnable { v(R.id.panelInfo).visibility = View.GONE; if (ui == Ui.INFO) ui = Ui.NORMAL }
     private val hideNotice = Runnable { v(R.id.txtNotice).visibility = View.GONE }
 
@@ -58,59 +51,41 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_live)
         tv = v(R.id.tvView) as TvView
-        repo = MetadataRepository(this)
-        inputId = TvContract.buildInputId(ComponentName(this, IptvInputService::class.java))
+        inputId = ReceiverHost.inputId(this)
         tv.setCallback(object : TvView.TvInputCallback() {
             override fun onVideoAvailable(id: String) { Log.i(tag, "TIF video available") }
             override fun onVideoUnavailable(id: String, reason: Int) { Log.i(tag, "TIF video unavailable reason=$reason") }
         })
         Log.i(tag, NativeBridge.coreSelfTest() + " input=$inputId")
         updateHud()
-        Thread { bootstrap() }.start()
+        ReceiverHost.addListener(modelListener)
+        ReceiverHost.ensure(this)   // the native core starts catalogue retrieval itself (boot refresh)
+        main.postDelayed({ if (ReceiverHost.catalogue == null) showError("Service list unavailable. Press Enter to retry.") }, 6000)
     }
 
     override fun onStart() { super.onStart(); SessionBridge.register(this) }
     override fun onStop() { SessionBridge.unregister(this); super.onStop() }
 
-    /** Startup: refresh catalogue (5 s deadline), keep last valid on failure, publish to provider, tune first service. */
-    private fun bootstrap() {
-        var cat = repo.refreshCatalogue()
-        if (cat == null) { cat = repo.cachedCatalogue(); staleCatalogue = cat != null }
-        if (cat == null) { main.post { showError("Service list unavailable. Check the network and press Enter to retry.") }; return }
-        catalogue = cat
-        try { channelIds = ProviderProjector.syncChannels(this, inputId, cat.services) }
-        catch (e: Exception) { Log.e(tag, "provider sync failed: ${e.message}") }
-        val first = cat.services.first()
-        refreshEpgIfNeeded(first.id)
-        main.post {
-            Log.i(tag, "catalogue ${cat.services.size} services, channels=${channelIds.size}")
-            tuneService(first.id)   // FR-02.08 first available service
-            scheduleEpgRefresh()
+    /** Catalogue projected into the TV Provider: first available service is activated live (FR-02.08). */
+    private fun onModelChanged(kind: String) {
+        if (kind == "catalogue" && !initialTuneDone) {
+            val first = services().firstOrNull() ?: return
+            if (ReceiverHost.channelIds[first.id] == null) return
+            initialTuneDone = true
+            v(R.id.txtError).visibility = View.GONE
+            tuneService(first.id)
         }
-    }
-
-    private fun refreshEpgIfNeeded(serviceId: String, force: Boolean = false) {
-        if (!force && !repo.epgStale(serviceId)) return
-        val epg = repo.refreshEpg(serviceId) ?: return
-        val ch = channelIds[serviceId] ?: return
-        try { ProviderProjector.syncPrograms(this, ch, epg) } catch (e: Exception) { Log.e(tag, "program sync failed: ${e.message}") }
-    }
-
-    private fun scheduleEpgRefresh() {
-        main.postDelayed({
-            snap.active?.let { id -> Thread { refreshEpgIfNeeded(id, true) }.start() }
-            scheduleEpgRefresh()
-        }, MetadataRepository.EPG_MAX_AGE_MS)
+        if (kind == "catalogue" && v(R.id.txtError).visibility == View.VISIBLE && snap.state == "idle") v(R.id.txtError).visibility = View.GONE
     }
 
     // ---- commands ----
     private fun tuneService(id: String) {
-        val ch = channelIds[id] ?: run { Log.w(tag, "no channel for $id"); return }
+        val ch = ReceiverHost.channelIds[id] ?: run { Log.w(tag, "no channel for $id"); return }
         v(R.id.txtError).visibility = View.GONE
         Log.i("M14CMD", "zap $id")
         tv.tune(inputId, TvContract.buildChannelUri(ch))
     }
-    private fun services() = catalogue?.services.orEmpty()
+    private fun services() = ReceiverHost.catalogue?.services.orEmpty()
     private fun relative(dir: Int) {
         val s = services(); if (s.isEmpty()) return
         val ref = snap.desired.ifEmpty { snap.active ?: s.first().id }
@@ -131,7 +106,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             delayText = if (s.mode == "live") "LIVE" else "-" + hms((s.delayUs ?: 0) / 1_000_000)
             qualityText = if (s.quality == "high") "High" else "Low"
             v(R.id.txtError).visibility = View.GONE
-            if (s.active != lastActive) { lastActive = s.active; showInfo(s.active) ; s.active?.let { id -> Thread { refreshEpgIfNeeded(id) }.start() } }
+            if (s.active != lastActive) { lastActive = s.active; showInfo(s.active) }
         } else if (s.state == "unavailable") {
             showError(errorText(s.error))
         }
@@ -142,7 +117,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun updateHud() {
         t(R.id.txtDelay).text = if (snap.stable) delayText else if (snap.state == "idle") "" else "…"
         t(R.id.txtQuality).text = if (qualityText.isEmpty()) "" else "Quality: $qualityText"
-        t(R.id.txtVolume).text = if (muted) "Muted" else "Vol ${(volume * 10).toInt()}/10"
+        t(R.id.txtVolume).text = if (snap.muted) "Muted" else "Vol ${Math.round(snap.volume * 10)}/10"
     }
     private fun hms(sec: Long) = String.format(Locale.US, "%02d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
     private fun errorText(code: Int) = when (code) {
@@ -158,7 +133,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
 
     private fun currentProgramme(serviceId: String): String? {
         val now = System.currentTimeMillis()
-        return repo.cachedEpg(serviceId)?.programmes?.firstOrNull { now >= it.startUtcMs && now < it.endUtcMs }?.title
+        return ReceiverHost.epg(serviceId)?.programmes?.firstOrNull { now >= it.startUtcMs && now < it.endUtcMs }?.title
     }
     private fun showInfo(serviceId: String?) {
         val svc = services().firstOrNull { it.id == serviceId } ?: return
@@ -175,7 +150,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         when (mode) {
             Ui.LIST -> dialogIndex = services().indexOfFirst { it.id == snap.active }.coerceAtLeast(0)
             Ui.QUALITY -> dialogIndex = if (snap.quality == "low") 1 else 0
-            Ui.GUIDE -> dialogIndex = snap.active?.let { id -> val now = System.currentTimeMillis(); repo.cachedEpg(id)?.programmes?.indexOfFirst { now >= it.startUtcMs && now < it.endUtcMs } } ?: 0
+            Ui.GUIDE -> dialogIndex = snap.active?.let { id -> val now = System.currentTimeMillis(); ReceiverHost.epg(id)?.programmes?.indexOfFirst { now >= it.startUtcMs && now < it.endUtcMs } } ?: 0
             Ui.REWIND -> rewindSteps = 1
             else -> {}
         }
@@ -191,9 +166,9 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             Ui.GUIDE -> {
                 val id = snap.active ?: snap.desired
                 val svc = services().firstOrNull { it.id == id }
-                val epg = repo.cachedEpg(id)
+                val epg = ReceiverHost.epg(id)
                 val fmt = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getDefault() }
-                title = "Guide — ${svc?.name ?: "?"}" + (if (epg != null && repo.epgStale(id)) " (stale)" else "")
+                title = "Guide — ${svc?.name ?: "?"}" + (if (epg != null && ReceiverHost.epgStale(id)) " (stale)" else "")
                 body = if (epg == null || epg.programmes.isEmpty()) "No schedule available" else window(epg.programmes.map { "${fmt.format(Date(it.startUtcMs))}–${fmt.format(Date(it.endUtcMs))}  ${it.title}" })
                 hint = "Up/Down: scroll   Esc: close"
             }
@@ -211,7 +186,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun dialogSize(): Int = when (ui) {
         Ui.LIST -> services().size
         Ui.QUALITY -> 2
-        Ui.GUIDE -> repo.cachedEpg(snap.active ?: snap.desired)?.programmes?.size ?: 0
+        Ui.GUIDE -> ReceiverHost.epg(snap.active ?: snap.desired)?.programmes?.size ?: 0
         else -> 0
     }
 
@@ -225,9 +200,9 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         when (k) {
             KeyEvent.KEYCODE_DPAD_UP -> relative(+1)
             KeyEvent.KEYCODE_DPAD_DOWN -> relative(-1)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> setVolume(volume + 0.1f)
-            KeyEvent.KEYCODE_DPAD_LEFT -> setVolume(volume - 0.1f)
-            KeyEvent.KEYCODE_M -> { muted = !muted; sendVolume(); updateHud() }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> setVolume(snap.volume + 0.1f)
+            KeyEvent.KEYCODE_DPAD_LEFT -> setVolume(snap.volume - 0.1f)
+            KeyEvent.KEYCODE_M -> private_(SessionBridge.ACTION_MUTE, SessionBridge.muteArgs(!snap.muted))
             KeyEvent.KEYCODE_SPACE -> { if (snap.active != null) private_(SessionBridge.ACTION_GO_LIVE) }
             KeyEvent.KEYCODE_G -> openDialog(Ui.GUIDE)
             KeyEvent.KEYCODE_Q -> openDialog(Ui.QUALITY)
@@ -235,11 +210,15 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             KeyEvent.KEYCODE_I -> showInfo(snap.active)
             KeyEvent.KEYCODE_DEL -> openDialog(Ui.REWIND)          // first Backspace: 30 s
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> confirmNumber()
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { digits.clear(); updateNumber(); return k == KeyEvent.KEYCODE_ESCAPE }
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> {
+                digits.clear(); updateNumber()
+                if (v(R.id.panelInfo).visibility == View.VISIBLE) { main.removeCallbacks(hideInfo); hideInfo.run() }   // manual dismissal (FR-02.06)
+                return k == KeyEvent.KEYCODE_ESCAPE
+            }
             else -> {
                 val d = digitOf(k) ?: return false
-                if (digits.length < 4) digits.append(d)
-                updateNumber(); main.removeCallbacks(clearDigits); main.postDelayed(clearDigits, 4000)
+                if (digits.length < 4) digits.append(d)    // committed only by Enter (FR-02.03)
+                updateNumber()
             }
         }
         return true
@@ -247,13 +226,16 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun digitOf(k: Int): Int? = when (k) { in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> k - KeyEvent.KEYCODE_0; in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> k - KeyEvent.KEYCODE_NUMPAD_0; else -> null }
 
     private fun confirmNumber() {
-        if (digits.isEmpty()) { if (v(R.id.txtError).visibility == View.VISIBLE && catalogue == null) Thread { bootstrap() }.start(); return }
+        if (digits.isEmpty()) {
+            if (ReceiverHost.catalogue == null) ReceiverHost.retryMetadata()        // retry is available after a metadata failure (FR-08.05)
+            else if (v(R.id.panelInfo).visibility == View.VISIBLE) { main.removeCallbacks(hideInfo); hideInfo.run() }
+            return
+        }
         val n = digits.toString().toIntOrNull(); digits.clear(); updateNumber()
         val svc = services().firstOrNull { it.number == n } ?: return      // invalid number: silently ignored
         tuneService(svc.id)
     }
-    private fun setVolume(x: Float) { volume = x.coerceIn(0f, 1f); sendVolume(); updateHud() }
-    private fun sendVolume() = private_(SessionBridge.ACTION_VOLUME, SessionBridge.volumeArgs(volume, muted))
+    private fun setVolume(x: Float) = private_(SessionBridge.ACTION_VOLUME, SessionBridge.volumeArgs(x.coerceIn(0f, 1f)))
 
     private fun dialogKey(k: Int): Boolean {
         when (k) {
@@ -290,5 +272,5 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         renderDialog()
     }
 
-    override fun onDestroy() { main.removeCallbacksAndMessages(null); super.onDestroy() }
+    override fun onDestroy() { ReceiverHost.removeListener(modelListener); main.removeCallbacksAndMessages(null); super.onDestroy() }
 }
