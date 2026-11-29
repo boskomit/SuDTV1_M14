@@ -1,13 +1,16 @@
-// Shared immutable broadcast configuration (TR-12).
+// Shared immutable run configuration written by the launcher (TR-12): one instance id and epoch for both processes.
 #pragma once
+#include <optional>
 #include <string>
 #include <vector>
-#include <optional>
 #include "m14/timeline.hpp"
 namespace m14 {
-struct ProgrammeCfg { std::string assetId, title; int64_t durationUs; };
+struct AssetRef { std::string path, sha256, index; };
+struct ProgrammeCfg { std::string assetId, title; int64_t durationUs; AssetRef high, low; };
 struct ServiceCfg { std::string id, name; int number; std::vector<ProgrammeCfg> programmes; };
 struct BroadcastConfig {
+  std::string instance, mediaDir;
+  int64_t epochUtcMs = 0;
   std::vector<ServiceCfg> services;
   int videoPid = 256, audioPid = 257;
   static std::optional<BroadcastConfig> load(const std::string& path, std::string* reason);

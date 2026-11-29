@@ -62,6 +62,15 @@ def keyframes(path):
             for p in pk if "K" in p["flags"]]
 
 
+def decoded_idrs(path):
+    """Independent check (TR-18): decode the video and list frames that are really key (I) frames."""
+    j = json.loads(run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-print_format", "json",
+                        "-show_entries", "frame=pts_time,key_frame,pict_type", str(path)]))
+    fr = j["frames"]
+    t0 = min(float(f["pts_time"]) for f in fr)
+    return sorted(round((float(f["pts_time"]) - t0) * 1e6) for f in fr if f.get("key_frame") == 1 and f.get("pict_type") == "I")
+
+
 def verify(path, q, expected_dur, cfg):
     j = probe(path)
     v = [s for s in j["streams"] if s["codec_type"] == "video"][0]
@@ -75,6 +84,9 @@ def verify(path, q, expected_dur, cfg):
     dur = float(j["format"]["duration"])
     if abs(dur - expected_dur) > 0.25: errs.append(f"duration {dur}")
     kf = keyframes(path)
+    dec = decoded_idrs(path)
+    if [k["timeUs"] for k in kf] != dec: errs.append("index differs from decoded I frames")
+    if a.get("profile") not in ("LC", None) and a.get("profile") != "LC": errs.append("AAC profile " + str(a.get("profile")))
     gaps = {kf[i + 1]["timeUs"] - kf[i]["timeUs"] for i in range(len(kf) - 1)}
     if any(abs(g - 1_000_000) > 1000 for g in gaps): errs.append(f"GOP gaps {sorted(gaps)}")
     return errs, kf, dur

@@ -21,6 +21,7 @@ extern "C" {
 #include <cstring>
 #include <map>
 #include <memory>
+#include <fstream>
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <sstream>
@@ -29,6 +30,7 @@ extern "C" {
 #include "asset_index.hpp"
 #include "config.hpp"
 #include "m14/timeline.hpp"
+#include "sha256.hpp"
 
 using namespace m14;
 using Clock = std::chrono::steady_clock;
@@ -40,6 +42,7 @@ struct Globals {
   std::map<std::string, Timeline> timelines;  // per service
   std::string mediaDir, instance;
   int64_t epochUtcMs = 0;
+  std::map<std::string, std::unique_ptr<AssetIndex>> indexes;  // key "<assetId>_<quality>", loaded once and hash-verified
   Clock::time_point epochSteady;
   std::atomic<int> activeSessions{0};
 } G;
@@ -86,8 +89,10 @@ struct OpenedAsset {
   ~OpenedAsset() { if (fc) avformat_close_input(&fc); }
 };
 
-bool openAsset(OpenedAsset& o, const std::string& assetId, const std::string& q, std::string* err) {
-  std::string path = G.mediaDir + "/" + assetId + "_" + q + ".ts";
+const AssetRef& assetRef(const ProgrammeCfg& p, const std::string& q) { return q == "high" ? p.high : p.low; }
+
+bool openAsset(OpenedAsset& o, const ProgrammeCfg& pc, const std::string& q, std::string* err) {
+  std::string path = G.mediaDir + "/" + assetRef(pc, q).path;
   if (avformat_open_input(&o.fc, path.c_str(), nullptr, nullptr) < 0) { *err = "open " + path; return false; }
   if (avformat_find_stream_info(o.fc, nullptr) < 0) { *err = "probe"; return false; }
   o.vi = av_find_best_stream(o.fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
@@ -118,23 +123,27 @@ void Session::run() {
   const int64_t D = tl.cycleDurationUs();
   const int64_t L = liveUs();
   const int64_t target = live ? L : targetUs;
+  if (target < 0 || target > L) { logf("req=%s ERROR target %lld outside [0,%lld]", reqId.c_str(), (long long)target, (long long)L); return; }
   auto pos = tl.locate(target);
   int64_t cycle = pos->cycle; size_t idx = pos->programmeIndex;
   const int64_t r0 = 2000000;  // keeps DTS non-negative
   int64_t g0 = -1;
   Clock::time_point startWall;
   bool first = true, wallSet = false;
-  int64_t seekLocal = pos->assetOffsetUs;
+  const int64_t seekLocal = pos->assetOffsetUs;
+  std::unique_ptr<OpenedAsset> cur = std::make_unique<OpenedAsset>(), nxt;
+  size_t nxtIdx = 0; int64_t nxtCycle = 0;
   while (!stop) {
-    OpenedAsset oa; std::string err;
+    std::string err;
     const ProgrammeCfg& pc = sc->programmes[idx];
-    if (!openAsset(oa, pc.assetId, quality, &err)) { logf("req=%s ERROR %s", reqId.c_str(), err.c_str()); return; }
+    if (!cur->fc && !openAsset(*cur, pc, quality, &err)) { logf("req=%s ERROR %s", reqId.c_str(), err.c_str()); return; }
+    OpenedAsset& oa = *cur;
     const int64_t assetGlobalStart = cycle * D + tl.prefixUs(idx);
+    const int64_t assetEnd = assetGlobalStart + pc.durationUs;   // content past the configured duration is never sent
     if (first) {
-      std::string why;
-      auto ai = AssetIndex::load(G.mediaDir + "/" + pc.assetId + "_" + quality + ".index.json", "", &why);
-      auto e = ai ? ai->lookup(seekLocal) : std::nullopt;
-      if (!e) { logf("req=%s ERROR index lookup %s", reqId.c_str(), why.c_str()); return; }
+      auto it = G.indexes.find(pc.assetId + "_" + quality);
+      auto e = it != G.indexes.end() ? it->second->lookup(seekLocal) : std::nullopt;
+      if (!e) { logf("req=%s ERROR no random access point for local %lld", reqId.c_str(), (long long)seekLocal); return; }
       AVStream* vs = oa.fc->streams[oa.vi];
       int64_t ts = av_rescale_q(oa.startTs + e->timeUs, AVRational{1, 1000000}, vs->time_base);
       if (av_seek_frame(oa.fc, oa.vi, ts, AVSEEK_FLAG_BACKWARD) < 0) { logf("req=%s ERROR seek", reqId.c_str()); return; }
@@ -158,9 +167,16 @@ void Session::run() {
       }
       int64_t dts = (p->dts == AV_NOPTS_VALUE ? p->pts : p->dts);
       int64_t tUs = assetGlobalStart + av_rescale_q(dts, st->time_base, AVRational{1, 1000000}) - oa.startTs;
+      if (tUs >= assetEnd) { av_packet_unref(p); break; }   // programme boundary on the shared timeline
       if (first && tUs < g0 - 200000 && isA) { av_packet_unref(p); continue; }
-      // gst-rtsp-server needs data to negotiate caps before PLAY; allow a tiny head
-      // start (first packets), then hold until the client actually issued PLAY.
+      // Open the next asset before the current one drains (no gap at the boundary).
+      if (!nxt && assetEnd - tUs < 3000000) {
+        nxtIdx = idx + 1; nxtCycle = cycle;
+        if (nxtIdx >= sc->programmes.size()) { nxtIdx = 0; ++nxtCycle; }
+        nxt = std::make_unique<OpenedAsset>(); std::string e2;
+        if (!openAsset(*nxt, sc->programmes[nxtIdx], quality, &e2)) { logf("req=%s ERROR prefetch %s", reqId.c_str(), e2.c_str()); av_packet_unref(p); av_packet_free(&p); return; }
+      }
+      // gst-rtsp-server needs data to negotiate caps before PLAY; allow a tiny head start, then hold until PLAY.
       if (!playing && sentEarly >= 8) {
         while (!stop && !playing) std::this_thread::sleep_for(std::chrono::milliseconds(2));
         if (stop) break;
@@ -176,7 +192,10 @@ void Session::run() {
     }
     av_packet_free(&p);
     first = false;
-    if (++idx >= sc->programmes.size()) { idx = 0; ++cycle; }  // cyclic playlist, no timeline reset
+    if (stop) break;
+    // cyclic playlist, no timeline reset
+    if (nxt) { cur = std::move(nxt); idx = nxtIdx; cycle = nxtCycle; }
+    else { cur = std::make_unique<OpenedAsset>(); if (++idx >= sc->programmes.size()) { idx = 0; ++cycle; } }
   }
 }
 
@@ -184,22 +203,38 @@ void Session::run() {
 std::mutex smx;
 std::map<std::string, std::unique_ptr<Session>> sessions;  // by object key
 
-bool parsePath(const std::string& path, Session& s, std::string* why) {
+// Route validation with RTSP status codes. Never exposes filesystem paths; rejects stale instances and invalid targets.
+GstRTSPStatusCode parsePath(const std::string& path, Session& s, std::string* why) {
   // /v1/play/{svc}/{q}/{req}/live | /v1/play/{svc}/{q}/{req}/at/{us}
   std::vector<std::string> p; std::stringstream ss(path); std::string t;
   while (std::getline(ss, t, '/')) if (!t.empty()) p.push_back(t);
-  if (p.size() < 6 || p[0] != "v1" || p[1] != "play") { *why = "route"; return false; }
+  if (p.size() < 6 || p[0] != "v1" || p[1] != "play") { *why = "route"; return GST_RTSP_STS_NOT_FOUND; }
   s.svc = p[2]; s.quality = p[3]; s.reqId = p[4];
-  if (!validToken(s.svc) || !validToken(s.reqId) || (s.quality != "high" && s.quality != "low")) { *why = "token"; return false; }
-  if (!G.cfg.find(s.svc)) { *why = "unknown service"; return false; }
-  if (p[5] == "live" && p.size() == 6) { s.live = true; return true; }
+  if (!validToken(s.svc) || !validToken(s.reqId)) { *why = "token"; return GST_RTSP_STS_BAD_REQUEST; }
+  if (s.quality != "high" && s.quality != "low") { *why = "unknown quality"; return GST_RTSP_STS_NOT_FOUND; }
+  if (!G.cfg.find(s.svc)) { *why = "unknown service"; return GST_RTSP_STS_NOT_FOUND; }
+  if (s.reqId.rfind(G.instance + ".", 0) != 0) { *why = "stale or foreign instance in request id"; return GST_RTSP_STS_NOT_FOUND; }
+  if (p[5] == "live" && p.size() == 6) { s.live = true; return GST_RTSP_STS_OK; }
   if (p[5] == "at" && p.size() == 7) {
     char* e = nullptr; long long v = strtoll(p[6].c_str(), &e, 10);
-    if (!*p[6].c_str() || *e) { *why = "target"; return false; }
-    if (v < 0 || v > liveUs()) { *why = "target out of range"; return false; }
-    s.live = false; s.targetUs = v; return true;
+    if (!*p[6].c_str() || *e) { *why = "target"; return GST_RTSP_STS_BAD_REQUEST; }
+    if (v < 0 || v > liveUs()) { *why = "target outside available history"; return GST_RTSP_STS_INVALID_RANGE; }  // 457
+    s.live = false; s.targetUs = v; return GST_RTSP_STS_OK;
   }
-  *why = "route"; return false;
+  *why = "route"; return GST_RTSP_STS_NOT_FOUND;
+}
+
+// Validated at DESCRIBE (preparation) and again at PLAY, as the profile requires (TR-20).
+GstRTSPStatusCode preValidate(GstRTSPClient*, GstRTSPContext* ctx, gpointer) {
+  if (!ctx || !ctx->uri) return GST_RTSP_STS_OK;
+  Session tmp; std::string why;
+  auto st = parsePath(ctx->uri->abspath ? ctx->uri->abspath : "", tmp, &why);
+  if (st != GST_RTSP_STS_OK) logf("RTSP reject %d: %s (%s)", int(st), why.c_str(), ctx->uri->abspath ? ctx->uri->abspath : "?");
+  return st;
+}
+void onClientConnected(GstRTSPServer*, GstRTSPClient* c, gpointer) {
+  g_signal_connect(c, "pre-describe-request", G_CALLBACK(preValidate), nullptr);
+  g_signal_connect(c, "pre-play-request", G_CALLBACK(preValidate), nullptr);
 }
 
 typedef struct { GstRTSPMediaFactory parent; } M14Factory;
@@ -244,7 +279,7 @@ GstPadProbeReturn muxProbe(GstPad*, GstPadProbeInfo* info, gpointer user) {
 
 GstElement* factoryCreateElement(GstRTSPMediaFactory*, const GstRTSPUrl* url) {
   auto s = std::make_unique<Session>(); std::string why;
-  if (!parsePath(url->abspath ? url->abspath : "", *s, &why)) { logf("reject %s: %s", url->abspath ? url->abspath : "?", why.c_str()); return nullptr; }
+  if (parsePath(url->abspath ? url->abspath : "", *s, &why) != GST_RTSP_STS_OK) { logf("reject %s: %s", url->abspath ? url->abspath : "?", why.c_str()); return nullptr; }
   std::ostringstream d;
   d << "( appsrc name=vsrc is-live=true format=time block=false max-bytes=4000000 "
        "caps=video/x-h264,stream-format=byte-stream,alignment=au ! h264parse config-interval=-1 ! queue max-size-time=500000000 ! mux.sink_" << G.cfg.videoPid
@@ -322,20 +357,57 @@ void httpLoop(int port) {
     (void)!write(c, r.data(), r.size()); close(c);
   }
 }
+// ---------- startup verification (TR-17/18): reject mismatched assets before serving ----------
+bool verifyAssets() {
+  bool ok = true;
+  for (auto& svc : G.cfg.services) {
+    for (auto& pc : svc.programmes) {
+      std::map<std::string, int64_t> durations;
+      for (const char* q : {"high", "low"}) {
+        const AssetRef& ref = assetRef(pc, q);
+        const std::string path = G.mediaDir + "/" + ref.path, idxPath = G.mediaDir + "/" + ref.index;
+        std::string why;
+        auto idx = AssetIndex::load(idxPath, path, &why);   // binds the index to the asset hash
+        if (!idx) { logf("VERIFY FAIL %s_%s: index/asset: %s", pc.assetId.c_str(), q, why.c_str()); ok = false; continue; }
+        { std::ifstream jf(idxPath); auto jj = nlohmann::json::parse(jf, nullptr, false);
+          if (jj.is_discarded() || jj.value("assetHash", "") != ref.sha256) { logf("VERIFY FAIL %s_%s: index hash differs from run config", pc.assetId.c_str(), q); ok = false; continue; } }
+        AVFormatContext* fc = nullptr;
+        if (avformat_open_input(&fc, path.c_str(), nullptr, nullptr) < 0 || avformat_find_stream_info(fc, nullptr) < 0) { logf("VERIFY FAIL %s_%s: cannot open", pc.assetId.c_str(), q); ok = false; if (fc) avformat_close_input(&fc); continue; }
+        int vi = av_find_best_stream(fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0), ai = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+        bool good = vi >= 0 && ai >= 0;
+        if (good) {
+          auto* v = fc->streams[vi]->codecpar; auto* a = fc->streams[ai]->codecpar;
+          good = v->codec_id == AV_CODEC_ID_H264 && v->format == AV_PIX_FMT_YUV420P && a->codec_id == AV_CODEC_ID_AAC && a->sample_rate == 48000 &&
+                 a->ch_layout.nb_channels == 2 && fc->streams[vi]->id == G.cfg.videoPid && fc->streams[ai]->id == G.cfg.audioPid &&
+                 (std::string(q) == "high" ? (v->width == 1280 && v->height == 720) : (v->width == 640 && v->height == 360));
+        }
+        const int64_t durUs = fc->duration;  // AV_TIME_BASE == microseconds
+        if (!good) { logf("VERIFY FAIL %s_%s: codec/size/PID profile mismatch", pc.assetId.c_str(), q); ok = false; }
+        if (durUs < pc.durationUs - 100000 || durUs > pc.durationUs + 1100000) { logf("VERIFY FAIL %s_%s: duration %lld us vs configured %lld us", pc.assetId.c_str(), q, (long long)durUs, (long long)pc.durationUs); ok = false; }
+        durations[q] = durUs;
+        avformat_close_input(&fc);
+        G.indexes[pc.assetId + "_" + q] = std::make_unique<AssetIndex>(*idx);
+      }
+      if (durations.size() == 2 && llabs(durations["high"] - durations["low"]) > 100000) { logf("VERIFY FAIL %s: variants differ by more than 100 ms", pc.assetId.c_str()); ok = false; }  // NFR-15
+    }
+  }
+  return ok;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string cfgPath = "config/broadcast.json"; int rtspPort = 8556, httpPort = 8081;
-  for (int i = 1; i < argc - 1; i += 2) {
-    std::string k = argv[i], v = argv[i + 1];
-    if (k == "--config") cfgPath = v; else if (k == "--media") G.mediaDir = v;
-    else if (k == "--instance") G.instance = v; else if (k == "--epoch-utc-ms") G.epochUtcMs = atoll(v.c_str());
+  std::string cfgPath = "run/broadcast.run.json"; int rtspPort = 8556, httpPort = 8081; bool verifyOnly = false;
+  for (int i = 1; i < argc; ++i) {
+    std::string k = argv[i];
+    if (k == "--verify-only") { verifyOnly = true; continue; }
+    if (i + 1 >= argc) break;
+    std::string v = argv[++i];
+    if (k == "--config") cfgPath = v;
     else if (k == "--rtsp-port") rtspPort = atoi(v.c_str()); else if (k == "--http-port") httpPort = atoi(v.c_str());
   }
   std::string why; auto c = BroadcastConfig::load(cfgPath, &why);
-  if (!c || G.mediaDir.empty() || G.instance.empty()) { std::fprintf(stderr, "usage: m14_streamd --config C --media DIR --instance ID [--epoch-utc-ms MS]  (%s)\n", why.c_str()); return 1; }
-  G.cfg = *c;
-  if (G.epochUtcMs == 0) G.epochUtcMs = utcMs();
+  if (!c) { std::fprintf(stderr, "usage: m14_streamd --config run.json [--rtsp-port N] [--http-port N] [--verify-only]  (%s)\n", why.c_str()); return 1; }
+  G.cfg = *c; G.mediaDir = c->mediaDir; G.instance = c->instance; G.epochUtcMs = c->epochUtcMs;
   int64_t sinceEpochMs = utcMs() - G.epochUtcMs;
   if (sinceEpochMs < 0) { std::fprintf(stderr, "epoch in the future\n"); return 1; }
   G.epochSteady = Clock::now() - std::chrono::milliseconds(sinceEpochMs);
@@ -344,8 +416,11 @@ int main(int argc, char** argv) {
     auto tl = Timeline::create(ps); if (!tl) { std::fprintf(stderr, "bad timeline %s\n", s.id.c_str()); return 1; }
     G.timelines.emplace(s.id, *tl);
   }
-  gst_init(&argc, &argv);
   av_log_set_level(AV_LOG_ERROR);
+  if (!verifyAssets()) { std::fprintf(stderr, "asset verification failed; refusing to serve\n"); return 2; }
+  logf("assets verified (%zu services)", G.cfg.services.size());
+  if (verifyOnly) return 0;
+  gst_init(&argc, &argv);
   std::thread(httpLoop, httpPort).detach();
   GstRTSPServer* server = gst_rtsp_server_new();
   gst_rtsp_server_set_service(server, std::to_string(rtspPort).c_str());
@@ -356,6 +431,7 @@ int main(int argc, char** argv) {
   gst_rtsp_media_factory_set_protocols(f, GST_RTSP_LOWER_TRANS_UDP);
   gst_rtsp_media_factory_set_latency(f, 100);
   g_signal_connect(f, "media-constructed", G_CALLBACK(onMediaConstructed), nullptr);
+  g_signal_connect(server, "client-connected", G_CALLBACK(onClientConnected), nullptr);
   gst_rtsp_mount_points_add_factory(mounts, "/v1/play", f);
   if (!gst_rtsp_server_attach(server, nullptr)) { std::fprintf(stderr, "cannot attach RTSP server\n"); return 1; }
   logf("m14_streamd up: rtsp=%d http(loopback)=%d instance=%s epochUtcMs=%lld", rtspPort, httpPort, G.instance.c_str(), (long long)G.epochUtcMs);

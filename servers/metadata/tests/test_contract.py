@@ -11,7 +11,7 @@ from m14meta.app import Config, create_app, DAY_MS
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OPENAPI = json.loads((ROOT / "specification/design/contracts/openapi.json").read_text())
-CFG = Config.load(str(ROOT / "config/broadcast.json"), "rtsp://10.0.2.2:8556")
+CFG = Config.load(str(pathlib.Path(__file__).with_name("fixture.run.json")), "rtsp://10.0.2.2:8556")
 EPOCH = 1_700_000_000_000
 NOW = EPOCH + 5 * 3600 * 1000 + 777
 
@@ -21,9 +21,9 @@ def validator(name):
     return jsonschema.Draft7Validator(schema)
 
 
-def client(clock_ok=True):
-    clock = (lambda: {"instance": "inst-1", "epochUtcMs": EPOCH, "livePositionUs": (NOW - EPOCH) * 1000}) if clock_ok else (lambda: None)
-    return TestClient(create_app(CFG, clock, lambda: NOW))
+def client(clock_ok=True, instance="inst-1", anchor=None):
+    clock = (lambda: {"instance": instance, "epochUtcMs": EPOCH, "livePositionUs": (NOW - EPOCH) * 1000}) if clock_ok else (lambda: None)
+    return TestClient(create_app(CFG, clock, lambda: NOW, anchor_fetch=anchor))
 
 
 def test_catalogue_schema_and_invariants():
@@ -48,7 +48,7 @@ def test_epg_matches_independent_oracle():
     validator("Epg").validate(j)
     assert j["coverageEndUtcMs"] - j["coverageStartUtcMs"] == 2 * DAY_MS
     # independent oracle: walk the timeline one programme at a time
-    durs = [int(p["durationSec"] * 1000) for p in svc["programmes"]]
+    durs = [p["durationUs"] // 1000 for p in svc["programmes"]]
     expected, t, c = [], 0, 0
     while EPOCH + t < j["coverageEndUtcMs"]:
         for i, d in enumerate(durs):
@@ -79,10 +79,31 @@ def test_clock_schema():
     assert r.json()["livePositionUs"] == (NOW - EPOCH) * 1000
 
 
-def test_config_rejects_duplicates():
+def test_config_rejects_duplicates_and_bad_values():
     import pytest
-    bad = {"schemaVersion": 1, "services": [
-        {"id": "a", "number": 1, "name": "A", "programmes": [{"assetId": "x", "title": "t", "durationSec": 1}]},
-        {"id": "b", "number": 1, "name": "B", "programmes": [{"assetId": "y", "title": "t", "durationSec": 1}]}]}
+    def svc(i, n): return {"id": i, "number": n, "name": "X", "programmes": [{"assetId": "x", "title": "t", "durationUs": 1000000}]}
+    base = {"schemaVersion": 1, "broadcastInstanceId": "i", "epochUtcMs": 1}
     with pytest.raises(ValueError):
-        Config(bad, "rtsp://x")
+        Config({**base, "services": [svc("a", 1), svc("b", 1)]}, "rtsp://x")           # duplicate number
+    with pytest.raises(ValueError):
+        Config({**base, "services": [svc("a", 1), svc("a", 2)]}, "rtsp://x")           # duplicate id
+    with pytest.raises(ValueError):
+        Config({**base, "epochUtcMs": 0, "services": [svc("a", 1)]}, "rtsp://x")       # invalid epoch
+    bad = svc("a", 1); bad["programmes"][0]["durationUs"] = 0
+    with pytest.raises(ValueError):
+        Config({**base, "services": [bad]}, "rtsp://x")                                 # zero duration
+
+
+def test_streaming_authority_must_match_shared_config():
+    c = client(instance="other-instance")                       # clock of a different broadcast instance
+    assert c.get("/v1/services").status_code == 503
+    assert c.get("/v1/clock").status_code == 503
+
+
+def test_anchor_projection_is_read_only_and_distinguishes_pending():
+    body = {"instanceId": "inst-1", "requestId": "inst-1.t.1", "status": "ready"}
+    ok = client(anchor=lambda rid: (200, body) if rid == "inst-1.t.1" else (404, None))
+    assert ok.get("/v1/playback-anchors/inst-1.t.1").json() == body
+    assert ok.get("/v1/playback-anchors/inst-1.t.9").status_code == 404
+    assert client(anchor=lambda rid: None).get("/v1/playback-anchors/x").status_code == 503
+    assert ok.post("/v1/playback-anchors/x").status_code == 405         # no control surface
