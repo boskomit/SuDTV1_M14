@@ -1,0 +1,602 @@
+[
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 724,
+  "evt": "presented gen=2 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 730,
+  "evt": "presented gen=4 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 716,
+  "evt": "presented gen=6 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 521,
+  "evt": "presented gen=8 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 720,
+  "evt": "presented gen=10 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 726,
+  "evt": "presented gen=12 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 731,
+  "evt": "presented gen=14 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 675,
+  "evt": "presented gen=16 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 719,
+  "evt": "presented gen=18 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 725,
+  "evt": "presented gen=20 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 715,
+  "evt": "presented gen=22 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 735,
+  "evt": "presented gen=24 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 715,
+  "evt": "presented gen=26 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 727,
+  "evt": "presented gen=28 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 704,
+  "evt": "presented gen=30 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 712,
+  "evt": "presented gen=32 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 705,
+  "evt": "presented gen=34 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 705,
+  "evt": "presented gen=36 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 686,
+  "evt": "presented gen=38 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "rewind",
+  "ok": true,
+  "latencyMs": 739,
+  "evt": "presented gen=40 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 495,
+  "evt": "presented gen=42 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 715,
+  "evt": "presented gen=43 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 687,
+  "evt": "presented gen=44 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 736,
+  "evt": "presented gen=45 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 716,
+  "evt": "presented gen=46 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 724,
+  "evt": "presented gen=47 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 702,
+  "evt": "presented gen=48 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 753,
+  "evt": "presented gen=49 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 707,
+  "evt": "presented gen=50 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 541,
+  "evt": "presented gen=51 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 663,
+  "evt": "presented gen=52 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 754,
+  "evt": "presented gen=53 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 707,
+  "evt": "presented gen=54 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 760,
+  "evt": "presented gen=55 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 716,
+  "evt": "presented gen=56 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 728,
+  "evt": "presented gen=57 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 694,
+  "evt": "presented gen=58 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 738,
+  "evt": "presented gen=59 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 692,
+  "evt": "presented gen=60 mode=live quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_live",
+  "ok": true,
+  "latencyMs": 686,
+  "evt": "presented gen=61 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 691,
+  "evt": "presented gen=63 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 704,
+  "evt": "presented gen=64 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 681,
+  "evt": "presented gen=65 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 712,
+  "evt": "presented gen=66 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 682,
+  "evt": "presented gen=67 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 714,
+  "evt": "presented gen=68 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 703,
+  "evt": "presented gen=69 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 699,
+  "evt": "presented gen=70 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 701,
+  "evt": "presented gen=71 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 724,
+  "evt": "presented gen=72 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 685,
+  "evt": "presented gen=73 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 717,
+  "evt": "presented gen=74 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 676,
+  "evt": "presented gen=75 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 722,
+  "evt": "presented gen=76 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 696,
+  "evt": "presented gen=77 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 715,
+  "evt": "presented gen=78 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 681,
+  "evt": "presented gen=79 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 717,
+  "evt": "presented gen=80 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 696,
+  "evt": "presented gen=81 mode=rewind quality=low svc=svc-one"
+ },
+ {
+  "kind": "quality_rewind",
+  "ok": true,
+  "latencyMs": 728,
+  "evt": "presented gen=82 mode=rewind quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 672,
+  "evt": "presented gen=84 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 729,
+  "evt": "presented gen=86 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 727,
+  "evt": "presented gen=88 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 718,
+  "evt": "presented gen=90 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 723,
+  "evt": "presented gen=92 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 719,
+  "evt": "presented gen=94 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 711,
+  "evt": "presented gen=96 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 729,
+  "evt": "presented gen=98 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 710,
+  "evt": "presented gen=100 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 735,
+  "evt": "presented gen=102 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 719,
+  "evt": "presented gen=104 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 709,
+  "evt": "presented gen=106 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 726,
+  "evt": "presented gen=108 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 730,
+  "evt": "presented gen=110 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 817,
+  "evt": "presented gen=112 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 721,
+  "evt": "presented gen=114 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 732,
+  "evt": "presented gen=116 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 722,
+  "evt": "presented gen=118 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 719,
+  "evt": "presented gen=120 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "golive",
+  "ok": true,
+  "latencyMs": 712,
+  "evt": "presented gen=122 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 717,
+  "evt": "presented gen=123 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 710,
+  "evt": "presented gen=124 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 716,
+  "evt": "presented gen=125 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 709,
+  "evt": "presented gen=126 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 712,
+  "evt": "presented gen=127 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 717,
+  "evt": "presented gen=128 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 684,
+  "evt": "presented gen=129 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 727,
+  "evt": "presented gen=130 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 684,
+  "evt": "presented gen=131 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 717,
+  "evt": "presented gen=132 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 685,
+  "evt": "presented gen=133 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 738,
+  "evt": "presented gen=134 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 677,
+  "evt": "presented gen=135 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 709,
+  "evt": "presented gen=136 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 738,
+  "evt": "presented gen=137 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 718,
+  "evt": "presented gen=138 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 732,
+  "evt": "presented gen=139 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 731,
+  "evt": "presented gen=140 mode=live quality=high svc=svc-one"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 672,
+  "evt": "presented gen=141 mode=live quality=high svc=svc-two"
+ },
+ {
+  "kind": "zap",
+  "ok": true,
+  "latencyMs": 683,
+  "evt": "presented gen=142 mode=live quality=high svc=svc-one"
+ }
+]
