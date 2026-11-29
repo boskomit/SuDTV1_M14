@@ -1,0 +1,33 @@
+{
+  "buildFiles": [
+    "/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/pavle/Android/Sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/pavle/Android/Sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "m14_core::@6890427a1f51a3e7e1df": {
+      "artifactName": "m14_core",
+      "abi": "x86",
+      "output": "/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86/libm14_core.a",
+      "runtimeFiles": []
+    },
+    "m14jni::@6890427a1f51a3e7e1df": {
+      "artifactName": "m14jni",
+      "abi": "x86",
+      "output": "/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/build/intermediates/cxx/Debug/we1s3u64/obj/x86/libm14jni.so",
+      "runtimeFiles": []
+    }
+  }
+}
