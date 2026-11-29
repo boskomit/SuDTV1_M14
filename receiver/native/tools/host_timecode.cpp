@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
   { std::ifstream f(argv[1]); auto j = nlohmann::json::parse(f); int64_t acc = 0;
     for (auto& p : j["services"][0]["programmes"]) { prefix.push_back(acc); acc += p["durationUs"].get<int64_t>(); } cycleUs = acc; }
   Sink sink; SessionConfig cfg;
-  cfg.metadataBase = "http://" + host + ":8080"; cfg.dbPath = ":memory:"; cfg.sessionToken = "tc" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clk::now().time_since_epoch()).count() % 100000);
+  cfg.metadataBase = "http://" + host + ":" + (getenv("M14_META_PORT") ? getenv("M14_META_PORT") : "8080"); cfg.dbPath = ":memory:"; cfg.sessionToken = "tc" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clk::now().time_since_epoch()).count() % 100000);
   cfg.gst.anchorBase = cfg.metadataBase; cfg.gst.fakeSinks = true; cfg.gst.preferMediaCodec = false;
   cfg.gst.frameProbe = [](uint64_t g, int64_t est, const uint8_t* y, int w, int h, int stride, int64_t) {
     int64_t o = oracle(y, w, h, stride, est); if (o < 0) return;

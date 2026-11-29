@@ -1,0 +1,16 @@
+FAIL waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): live/high presents
+   live/high: 0 audio cues, 0 video cues, 0 pairs, worst |skew| 0 ms
+FAIL p >= 10 && w <= 150: live/high: 0 cue pairs measured, worst skew 0 ms (limit 150 ms, >= 10 cues)
+FAIL waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): live/low presents
+   live/low: 0 audio cues, 0 video cues, 0 pairs, worst |skew| 0 ms
+FAIL p >= 10 && w <= 150: live/low: 0 cue pairs measured, worst skew 0 ms (limit 150 ms, >= 10 cues)
+FAIL waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): historical/low presents
+   historical/low: 0 audio cues, 0 video cues, 0 pairs, worst |skew| 0 ms
+FAIL p >= 10 && w <= 150: historical/low: 0 cue pairs measured, worst skew 0 ms (limit 150 ms, >= 10 cues)
+FAIL waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): historical/high presents
+   historical/high: 0 audio cues, 0 video cues, 0 pairs, worst |skew| 0 ms
+FAIL p >= 10 && w <= 150: historical/high: 0 cue pairs measured, worst skew 0 ms (limit 150 ms, >= 10 cues)
+total audio cues 0 (gens:), video cues 0
+audio probe calls 0, max |sample| 0.0000
+TOTAL: 0 cue pairs, worst skew 0 ms
+AVSYNC CHECK FAILED

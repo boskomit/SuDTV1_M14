@@ -31,8 +31,8 @@ int main(int argc, char** argv) {
   const char* db = argc > 2 ? argv[2] : ":memory:";
   Sink sink;
   SessionConfig cfg;
-  cfg.metadataBase = "http://" + host + ":8080"; cfg.dbPath = db; cfg.sessionToken = "host" + std::to_string(nowMs() % 100000);
-  cfg.gst.anchorBase = "http://" + host + ":8081"; cfg.gst.fakeSinks = true; cfg.gst.preferMediaCodec = false;
+  cfg.metadataBase = "http://" + host + ":" + (getenv("M14_META_PORT") ? getenv("M14_META_PORT") : "8080"); cfg.dbPath = db; cfg.sessionToken = "host" + std::to_string(nowMs() % 100000);
+  cfg.gst.anchorBase = "http://" + host + ":" + (getenv("M14_STREAM_HTTP_PORT") ? getenv("M14_STREAM_HTTP_PORT") : "8081"); cfg.gst.fakeSinks = true; cfg.gst.preferMediaCodec = false;
   {
     SessionRuntime rt(cfg, sink);
     CHECK(waitFor([&] { std::lock_guard<std::mutex> l(sink.mx); return sink.haveCat; }, 8000), "catalogue retrieved over libcurl (%zu services)", sink.services);

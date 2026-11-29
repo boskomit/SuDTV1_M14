@@ -3,6 +3,7 @@
 // 100 ms loud beep generated at every second start (prepare_media.py). Both instants come from the pipeline clock at the sink.
 // Cues are paired by nearest time; |audio - video| must be <= 150 ms. Runs live and historical playback in both qualities.
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -42,7 +43,7 @@ struct BeepDetector {
     for (int i = 0; i < frames; i += 48) {                              // 1 ms windows at 48 kHz
       float m = 0; for (int k = i; k < std::min(frames, i + 48); ++k) m = std::max(m, std::fabs(s[k * ch]));
       peak = std::max(peak * 0.99999f, m);
-      const bool nowHigh = m > 0.6f * peak && peak > 0.1f;
+      const bool nowHigh = m > 0.6f * peak && peak > 0.03f;
       if (nowHigh && !high && (lastAt == 0 || (at + int64_t(i) * 1000000 / rate) - lastAt > 700000)) {
         int64_t onset = at + int64_t(i) * 1000000 / rate; lastAt = onset;
         std::lock_guard<std::mutex> l(pm); acues.push_back({gen, onset});
@@ -52,6 +53,7 @@ struct BeepDetector {
   }
 };
 static BeepDetector det;
+static std::atomic<long> audioCalls{0}; static std::atomic<float> audioMax{0};
 
 static void measure(const char* label, uint64_t gen, double& worst, size_t& pairs) {
   std::vector<int64_t> a, v;
@@ -68,10 +70,10 @@ static void measure(const char* label, uint64_t gen, double& worst, size_t& pair
 int main(int argc, char** argv) {
   std::string host = argc > 1 ? argv[1] : "127.0.0.1";
   Sink sink; SessionConfig cfg;
-  cfg.metadataBase = "http://" + host + ":8080"; cfg.dbPath = ":memory:"; cfg.sessionToken = "av" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clk::now().time_since_epoch()).count() % 100000);
+  cfg.metadataBase = "http://" + host + ":" + (getenv("M14_META_PORT") ? getenv("M14_META_PORT") : "8080"); cfg.dbPath = ":memory:"; cfg.sessionToken = "av" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clk::now().time_since_epoch()).count() % 100000);
   cfg.gst.anchorBase = cfg.metadataBase; cfg.gst.fakeSinks = true; cfg.gst.preferMediaCodec = false; cfg.gst.frameProbeAll = true;
   cfg.gst.frameProbe = [](uint64_t g, int64_t, const uint8_t* y, int w, int h, int stride, int64_t at) { if (frameNumber(y, w, h, stride) % 25 == 0) { std::lock_guard<std::mutex> l(pm); vcues.push_back({g, at}); } };
-  cfg.gst.audioProbe = [](uint64_t g, int64_t at, int rate, int ch, const float* s, int frames) { det.feed(g, at, rate, ch, s, frames); };
+  cfg.gst.audioProbe = [](uint64_t g, int64_t at, int rate, int ch, const float* s, int frames) { ++audioCalls; for (int i = 0; i < frames; ++i) audioMax = std::max(audioMax.load(), std::fabs(s[i * ch])); det.feed(g, at, rate, ch, s, frames); };
   double worstAll = 0; size_t pairsAll = 0;
   {
     SessionRuntime rt(cfg, sink);
@@ -91,6 +93,8 @@ int main(int argc, char** argv) {
     run("historical/low", [&] { rt.rewind(1); }, State::Rewind);
     run("historical/high", [&] { rt.selectQuality(Quality::High); }, State::Rewind);
   }
+  { std::lock_guard<std::mutex> l(pm); std::printf("total audio cues %zu (gens:", acues.size()); for (size_t i = 0; i < acues.size() && i < 4; ++i) std::printf(" %llu", (unsigned long long)acues[i].gen); std::printf("), video cues %zu\n", vcues.size()); }
+  std::printf("audio probe calls %ld, max |sample| %.4f\n", audioCalls.load(), audioMax.load());
   std::printf("TOTAL: %zu cue pairs, worst skew %.0f ms\n", pairsAll, worstAll);
   std::puts(fails ? "AVSYNC CHECK FAILED" : "AVSYNC CHECK OK");
   return fails ? 1 : 0;
