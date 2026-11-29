@@ -2,6 +2,7 @@
 # Fetch pinned third-party sources into third_party/ (git-ignored). TR-04/TR-15: libcurl, nlohmann/json, SQLite.
 # Hashes were recorded from the first download (trust-on-first-use); PGP signatures were not verified.
 set -euo pipefail
+mkdir -p "$(dirname "$0")/../third_party"
 cd "$(dirname "$0")/../third_party"
 get() { # name url sha256 file
   if [ ! -f "$4" ]; then curl -sSL -o "$4.tmp" "$2"; echo "$3  $4.tmp" | sha256sum -c - >/dev/null || { echo "hash mismatch for $4"; rm -f "$4.tmp"; exit 1; }; mv "$4.tmp" "$4"; fi
