@@ -11,4 +11,4 @@ build/streaming/m14_streamd --config "$CFG" --media "$MEDIA" --instance "$INSTAN
 S=$!
 trap 'kill $S 2>/dev/null' EXIT
 sleep 1
-servers/metadata/.venv/bin/python -m m14meta.app --config "$CFG" --rtsp-base "${M14_RTSP_BASE:-rtsp://10.0.2.2:8556}" --port 8080 --clock-url http://127.0.0.1:8081/v1/clock
+PYTHONPATH=servers/metadata servers/metadata/.venv/bin/python -m m14meta.app --config "$CFG" --rtsp-base "${M14_RTSP_BASE:-rtsp://10.0.2.2:8556}" --port 8080 --clock-url http://127.0.0.1:8081/v1/clock

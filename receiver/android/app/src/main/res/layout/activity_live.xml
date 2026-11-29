@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#000000" android:keepScreenOn="true">
+
+    <android.media.tv.TvView android:id="@+id/tvView"
+        android:layout_width="match_parent" android:layout_height="match_parent" />
+
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|end" android:orientation="vertical" android:padding="24dp" android:gravity="end">
+        <TextView android:id="@+id/txtDelay" style="@style/Hud" android:text="" />
+        <TextView android:id="@+id/txtQuality" style="@style/Hud" android:text="" />
+        <TextView android:id="@+id/txtVolume" style="@style/Hud" android:text="" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/txtNumber" style="@style/Hud"
+        android:layout_gravity="top|start" android:layout_margin="24dp" android:textSize="48sp" android:visibility="gone" />
+
+    <LinearLayout android:id="@+id/panelInfo" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:background="#CC102030" android:padding="24dp" android:visibility="gone">
+        <TextView android:id="@+id/txtInfo" style="@style/Hud" android:textSize="28sp" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/txtNotice" style="@style/Hud"
+        android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="96dp" android:visibility="gone" />
+
+    <TextView android:id="@+id/txtError" style="@style/Hud"
+        android:layout_gravity="center" android:background="#CC7A1F1F" android:padding="24dp" android:visibility="gone" />
+
+    <LinearLayout android:id="@+id/panelDialog" android:layout_width="720dp" android:layout_height="wrap_content"
+        android:layout_gravity="center" android:orientation="vertical" android:background="#E6101820"
+        android:padding="24dp" android:visibility="gone">
+        <TextView android:id="@+id/txtDialogTitle" style="@style/Hud" android:textSize="28sp" />
+        <TextView android:id="@+id/txtDialogBody" style="@style/Hud" android:textSize="22sp" android:layout_marginTop="12dp" />
+        <TextView android:id="@+id/txtDialogHint" style="@style/Hud" android:textSize="16sp" android:textColor="#9FB3C8" android:layout_marginTop="12dp" />
+    </LinearLayout>
+</FrameLayout>
