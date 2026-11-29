@@ -1,0 +1,141 @@
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795974426.probe1/live RTSP/1.0
+CSeq: 1
+User-Agent: m14-probe
+Accept: application/sdp
+<<< RTSP/1.0 200 OK
+CSeq: 1
+Content-Type: application/sdp
+Content-Base: rtsp://127.0.0.1:8556/v1/play/
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+Content-Length: 349
+
+v=0
+o=- 5703604480522218574 1 IN IP4 127.0.0.1
+s=Session streamed with GStreamer
+i=rtsp-server
+t=0 0
+a=tool:GStreamer
+a=type:broadcast
+a=control:*
+a=range:npt=now-
+m=video 0 RTP/AVP 33
+c=IN IP4 0.0.0.0
+a=rtpmap:33 MP2T/90000
+a=control:stream=0
+a=ts-refclk:local
+a=mediaclk:sender
+a=ssrc:1165653737 cname:user3251235905@host-e164affe
+
+
+CHECK PASS: DESCRIBE live: got 200, want 200
+
+CHECK PASS: SDP carries MP2T/90000: got True, want True
+
+CHECK PASS: SDP payload type 33: got True, want True
+
+CHECK PASS: SDP is a live broadcast: type:broadcast and a=range:npt=now- (no seekable NPT range advertised): got True, want True
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795974426.probe2/at/1394309135 RTSP/1.0
+CSeq: 2
+User-Agent: m14-probe
+Accept: application/sdp
+<<< RTSP/1.0 200 OK
+CSeq: 2
+Content-Type: application/sdp
+Content-Base: rtsp://127.0.0.1:8556/v1/play/
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+Content-Length: 348
+
+v=0
+o=- 8241670372346517505 1 IN IP4 127.0.0.1
+s=Session streamed with GStreamer
+i=rtsp-server
+t=0 0
+a=tool:GStreamer
+a=type:broadcast
+a=control:*
+a=range:npt=now-
+m=video 0 RTP/AVP 33
+c=IN IP4 0.0.0.0
+a=rtpmap:33 MP2T/90000
+a=control:stream=0
+a=ts-refclk:local
+a=mediaclk:sender
+a=ssrc:413657775 cname:user3248743371@host-88e3a896
+
+
+CHECK PASS: DESCRIBE historical: got 200, want 200
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/nosuch/high/inst-1795974426.p3/live RTSP/1.0
+CSeq: 3
+User-Agent: m14-probe
+<<< RTSP/1.0 404 Not Found
+CSeq: 3
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: unknown service: got 404, want 404
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/ultra/inst-1795974426.p4/live RTSP/1.0
+CSeq: 4
+User-Agent: m14-probe
+<<< RTSP/1.0 404 Not Found
+CSeq: 4
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: unknown quality: got 404, want 404
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/stale-instance.p5/live RTSP/1.0
+CSeq: 5
+User-Agent: m14-probe
+<<< RTSP/1.0 404 Not Found
+CSeq: 5
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: stale/foreign instance in request id: got 404, want 404
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795974426.probe6/at/6388618270 RTSP/1.0
+CSeq: 6
+User-Agent: m14-probe
+<<< RTSP/1.0 457 Invalid Range
+CSeq: 6
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: future target: got 457, want 457
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795974426.probe7/at/-5 RTSP/1.0
+CSeq: 7
+User-Agent: m14-probe
+<<< RTSP/1.0 457 Invalid Range
+CSeq: 7
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: negative target: got 457, want 457
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795974426.probe8/at/abc RTSP/1.0
+CSeq: 8
+User-Agent: m14-probe
+<<< RTSP/1.0 400 Bad Request
+CSeq: 8
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: malformed target: got 400, want 400
+
+>>> DESCRIBE rtsp://127.0.0.1:8556/v1/play/svc-one/high/../../etc/passwd RTSP/1.0
+CSeq: 9
+User-Agent: m14-probe
+<<< RTSP/1.0 400 Bad Request
+CSeq: 9
+Server: GStreamer RTSP server
+Date: Sun, 29 Nov 2026 21:21:43 GMT
+
+CHECK PASS: path traversal attempt: got True, want True
+
+SUMMARY: 12/12 checks passed
