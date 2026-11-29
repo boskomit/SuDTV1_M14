@@ -39,6 +39,7 @@ class IptvSession(private val ctx: Context, private val inputId: String) : TvInp
         // advertised rtspUri is the playable prefix base already: "<host>/v1/play/<svc>/<quality>"
         val sb = StringBuilder()
         cat?.services?.forEach { s -> s.variants.forEach { v -> sb.append("${s.id}/${v.id}=${v.rtspUri}\n") } }
+        NativeBridge.initGst(ctx)
         handle = NativeBridge.create(this, sb.toString(), Settings.anchorBase(ctx))
         if (cat != null) NativeBridge.setCatalogue(handle, cat.services.map { it.id }.toTypedArray(), cat.services.map { it.number }.toIntArray())
         applyGain()

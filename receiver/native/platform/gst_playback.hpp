@@ -29,6 +29,7 @@ struct GstPlaybackConfig {
   bool fakeSinks = false;     // host tests: no window/audio device
   int clientPortStart = 0;    // fixed RTP/RTCP client port pair (0: automatic)
   int latencyMs = 150;
+  bool softwareDecoders = false;  // demote MediaCodec (amc*) so libav decoders are used (emulator fallback)
 };
 
 class GstPlayback : public IPlayback {

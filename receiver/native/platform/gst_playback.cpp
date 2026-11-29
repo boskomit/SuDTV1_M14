@@ -32,6 +32,7 @@ struct Sess {
   int64_t actualStartUs = 0;
   int64_t pts0 = 0, lastPts = 0;
   int64_t lastSampleEmitUs = 0;
+  uint64_t psiBytes = 0; int64_t lastStatUs = 0;
   bool videoLinked = false, audioLinked = false, scheduledOnce = false;
   int64_t lastScheduledPts = 0;
 };
@@ -123,7 +124,9 @@ struct GstPlayback::Impl {
     const GstSegment* sg; gst_event_parse_segment(seg, &sg);
     GstClockTime rt = gst_segment_to_running_time(sg, GST_FORMAT_TIME, GST_BUFFER_PTS(b));
     gst_event_unref(seg);
-    GstClockTime when = gst_element_get_base_time(sink) + rt + gst_base_sink_get_ts_offset(GST_BASE_SINK(sink));
+    gint64 tsOff = 0;
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(sink), "ts-offset")) g_object_get(sink, "ts-offset", &tsOff, nullptr);
+    GstClockTime when = gst_element_get_base_time(sink) + rt + (tsOff > 0 ? GstClockTime(tsOff) : 0);
     GstClockID id = gst_clock_new_single_shot_id(clk, when);
     auto* pend = new Pending{self, s, self->closed, ptsUs, id};
     if (gst_clock_id_wait_async(id, onClock, pend, nullptr) != GST_CLOCK_OK) { gst_clock_id_unref(id); delete pend; }
@@ -145,6 +148,13 @@ struct GstPlayback::Impl {
       {
         std::lock_guard<std::mutex> l(s->mx);
         s->psi.feed(m.data, m.size);
+        s->psiBytes += m.size;
+        if (g_get_monotonic_time() - s->lastStatUs > 2000000) {
+          s->lastStatUs = g_get_monotonic_time();
+          const auto& st = s->psi.stats();
+          self->logf("gen=" + std::to_string(s->gen) + " rx bytes=" + std::to_string(s->psiBytes) + " ts_packets=" + std::to_string(st.packets) +
+                     " syncLoss=" + std::to_string(st.syncLoss) + " cc=" + std::to_string(st.continuityErrors) + " crc=" + std::to_string(st.crcErrors));
+        }
         if (s->psi.result()) { js = s->psi.result()->toJson(); if (js != s->lastPsiJson) { s->lastPsiJson = js; res = s->psi.result(); } }
       }
       if (res) self->ev.onPsi(s->gen, *res);
@@ -198,6 +208,7 @@ struct GstPlayback::Impl {
     auto* self = static_cast<Impl*>(user);
     if (gst_is_video_overlay_prepare_window_handle_message(msg)) {
       uintptr_t w = self->window.load();
+      self->logf("prepare-window-handle: window=" + std::to_string(w) + " src=" + GST_OBJECT_NAME(GST_MESSAGE_SRC(msg)));
       if (w) gst_video_overlay_set_window_handle(GST_VIDEO_OVERLAY(GST_MESSAGE_SRC(msg)), w);
     }
     return GST_BUS_PASS;
@@ -215,6 +226,20 @@ struct GstPlayback::Impl {
         self->ev.onFailed(s->gen, w);
         break;
       }
+      case GST_MESSAGE_WARNING: {
+        GError* e = nullptr; gchar* dbg = nullptr; gst_message_parse_warning(msg, &e, &dbg);
+        self->logf(std::string("WARNING ") + GST_OBJECT_NAME(msg->src) + ": " + (e ? e->message : "?") + " | " + (dbg ? dbg : ""));
+        if (e) g_error_free(e); g_free(dbg); break; }
+      case GST_MESSAGE_STATE_CHANGED: {
+        if (GST_MESSAGE_SRC(msg) == GST_OBJECT(s->pipeline)) {
+          GstState o, n; gst_message_parse_state_changed(msg, &o, &n, nullptr);
+          self->logf(std::string("pipeline state ") + gst_element_state_get_name(o) + " -> " + gst_element_state_get_name(n));
+        }
+        break; }
+      case GST_MESSAGE_ELEMENT: {
+        const GstStructure* st = gst_message_get_structure(msg);
+        if (st) { gchar* t = gst_structure_to_string(st); self->logf(std::string("ELEMENT ") + t); g_free(t); }
+        break; }
       case GST_MESSAGE_EOS: s->stop = true; self->ev.onFailed(s->gen, "unexpected EOS"); break;
       default: break;
     }
@@ -282,6 +307,15 @@ struct GstPlayback::Impl {
 
 GstPlayback::GstPlayback(GstPlaybackConfig cfg, PlaybackEvents& ev) : d_(new Impl(std::move(cfg), ev)) {
   gst_init(nullptr, nullptr);
+  if (d_->cfg.softwareDecoders) {
+    GList* l = gst_registry_get_feature_list(gst_registry_get(), GST_TYPE_ELEMENT_FACTORY);
+    for (GList* i = l; i; i = i->next) {
+      const gchar* n = gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(i->data));
+      if (g_str_has_prefix(n, "amc")) gst_plugin_feature_set_rank(GST_PLUGIN_FEATURE(i->data), GST_RANK_NONE);
+    }
+    gst_plugin_feature_list_free(l);
+    ev.onLog("MediaCodec (amc*) decoders demoted; using libav software decoders");
+  }
   d_->ctx = g_main_context_new();
   d_->loop = g_main_loop_new(d_->ctx, FALSE);
   d_->th = std::thread([this] {

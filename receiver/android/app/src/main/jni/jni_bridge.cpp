@@ -67,6 +67,7 @@ class NativeSession
     GstPlaybackConfig cfg;
     cfg.rtspBase = [this](const std::string& s, Quality q) { auto it = rtsp_.find(s + (q == Quality::High ? "/high" : "/low")); return it == rtsp_.end() ? std::string("rtsp://invalid") : it->second; };
     cfg.anchorBase = anchorBase;
+    cfg.softwareDecoders = true;  // emulator image: MediaCodec path not verified (TR-24 fallback)
     cfg.clientPortStart = 5000;  // fixed pair so the emulator console can redirect UDP (see docs)
     gst_ = std::make_unique<GstPlayback>(cfg, *this);
     pb_ = gst_.get();
