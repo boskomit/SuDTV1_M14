@@ -111,7 +111,7 @@ class IptvSession(private val ctx: Context, private val inputId: String) : TvInp
         SessionBridge.publish(s)
         main.post {
             if (released) return@post
-            if (s.stable && (!lastStable || s.generation != lastGen)) notifyVideoAvailable()
+            if (s.stable && (!lastStable || s.generation != lastGen)) { Log.i("M14EVT", "presented gen=${s.generation} mode=${s.mode} quality=${s.quality} svc=${s.active}"); notifyVideoAvailable() }
             else if (!s.stable && lastStable) notifyVideoUnavailable(
                 if (s.state == "unavailable") TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN else TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
             else if (s.state == "unavailable") notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)

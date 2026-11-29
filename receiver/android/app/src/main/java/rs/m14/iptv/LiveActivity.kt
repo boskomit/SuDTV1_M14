@@ -107,6 +107,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun tuneService(id: String) {
         val ch = channelIds[id] ?: run { Log.w(tag, "no channel for $id"); return }
         v(R.id.txtError).visibility = View.GONE
+        Log.i("M14CMD", "zap $id")
         tv.tune(inputId, TvContract.buildChannelUri(ch))
     }
     private fun services() = catalogue?.services.orEmpty()
@@ -116,7 +117,10 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         val i = s.indexOfFirst { it.id == ref }.coerceAtLeast(0)
         tuneService(s[(i + dir + s.size) % s.size].id)
     }
-    private fun private_(action: String, b: Bundle? = null) = tv.sendAppPrivateCommand(action, b ?: Bundle())
+    private fun private_(action: String, b: Bundle? = null) {
+        if (action != SessionBridge.ACTION_VOLUME) Log.i("M14CMD", action.substringAfterLast('.').lowercase())
+        tv.sendAppPrivateCommand(action, b ?: Bundle())
+    }
 
     // ---- snapshot rendering ----
     override fun onSnapshot(s: PlaybackSnapshot) { main.post { render(s) } }
