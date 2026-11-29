@@ -6,8 +6,8 @@
 
 namespace m14 {
 
-Controller::Controller(IClock& c, IPlayback& p, std::string inst)
-    : clock_(c), pb_(p), instance_(std::move(inst)) {}
+Controller::Controller(IClock& c, IPlayback& p, std::string ns)
+    : clock_(c), pb_(p), ns_(std::move(ns)) {}
 
 void Controller::setCatalogue(std::vector<ServiceEntry> s) {
   std::sort(s.begin(), s.end(), [](auto& a, auto& b) { return a.number < b.number; });
@@ -27,7 +27,9 @@ int Controller::indexOf(const std::string& id) const {
 
 std::optional<int64_t> Controller::liveNow() const {
   if (!liveUs_) return std::nullopt;
-  return *liveUs_ + (clock_.nowUs() - *liveAtUs_);
+  const int64_t age = clock_.nowUs() - *liveAtUs_;
+  if (age > kAnchorMaxAgeUs) return std::nullopt;  // never fabricate a position from a stale reference
+  return *liveUs_ + age;
 }
 
 // Presented position = last actually rendered sample extrapolated by the
@@ -73,7 +75,7 @@ void Controller::initiate(OpKind kind, const std::string& service, Quality q,
          : kind == OpKind::Recovery ? State::Recovering : State::Switching;
   if (!active_) state_ = (kind == OpKind::Recovery) ? State::Recovering : State::Starting;
   log_.push_back({clock_.nowUs(), gen_, kind, service, q, m, target});
-  pb_.start({instance_ + "-r" + std::to_string(gen_), service, q, m, target, gen_});
+  pb_.start({ns_ + "." + std::to_string(gen_), instance_, "", service, q, m, target, gen_});
 }
 
 // ---- zapping (latest wins, >=500 ms initiation gap) ----
@@ -123,7 +125,7 @@ void Controller::rewind(int64_t steps) {
   if (state_ != State::Live && state_ != State::Rewind) return;
   auto p = presentedNow();
   auto live = liveNow();
-  if (!p || !live) return;  // never fabricate a position
+  if (!p || !live) { notice_ = Notice::TimingUnavailable; return; }  // never fabricate a position
   auto t = computeRewindTarget(*p, steps, *live);
   notice_ = Notice::None;
   if (t.outcome == RewindOutcome::Invalid) return;
@@ -176,6 +178,7 @@ void Controller::onPresentedSample(uint64_t g, int64_t contentUs) {
 
 void Controller::onRendered(uint64_t g, int64_t contentUs) {
   if (g != gen_ || !pending() || state_ == State::Released) return;  // stale
+  if (!surface_) return;  // no presentation surface: success must not be declared (TR-07)
   active_ = Stable{pendingService_, pendingQuality_, pendingMode_, contentUs};
   preferred_ = pendingQuality_;
   state_ = pendingMode_ == Mode::Live ? State::Live : State::Rewind;
@@ -217,14 +220,36 @@ void Controller::attemptRestore(ErrorCode cause) {
   pendingTarget_ = target;
   deadlineUs_ = clock_.nowUs() + kOpDeadlineUs;
   log_.push_back({clock_.nowUs(), gen_, OpKind::Recovery, prev.service, prev.quality, prev.mode, target});
-  pb_.start({instance_ + "-r" + std::to_string(gen_), prev.service, prev.quality, prev.mode, target, gen_});
+  pb_.start({ns_ + "." + std::to_string(gen_), instance_, "", prev.service, prev.quality, prev.mode, target, gen_});
 }
 
-void Controller::onFailed(uint64_t g) {
+void Controller::onFailed(uint64_t g, ErrorCode code) {
   if (g != gen_ || state_ == State::Released) return;
   if (!pending()) return;
   if (pendingKind_ == OpKind::Recovery) { restoring_ = false; fail(ErrorCode::RestoreFailed); return; }
-  previous_ ? attemptRestore(ErrorCode::PlaybackFailed) : fail(ErrorCode::PlaybackFailed);
+  previous_ ? attemptRestore(code) : fail(code);
+}
+
+void Controller::setSurfaceAvailable(bool available) {
+  if (available == surface_ || state_ == State::Released) { surface_ = available; return; }
+  surface_ = available;
+  if (!available) {
+    // Stop presentation, cancel pending success, preserve the mode for reattach.
+    if (state_ == State::Live || state_ == State::Rewind) {
+      Stable cur = *active_;
+      if (cur.mode == Mode::Rewind) { auto p = presentedNow(); if (p) cur.presentedUs = *p; }
+      suspended_ = cur;
+    } else if (pending() && previous_) suspended_ = previous_;
+    else if (pending()) suspended_ = Stable{pendingService_, pendingQuality_, pendingMode_, pendingTarget_.value_or(0)};
+    pb_.cancel(gen_); ++gen_;
+    pendingKind_ = OpKind::None; state_ = State::Idle;
+  } else if (suspended_) {
+    Stable s = *suspended_; suspended_.reset();
+    previous_ = s; active_ = s;
+    initiate(OpKind::Recovery, s.service, s.quality, s.mode,
+             s.mode == Mode::Rewind ? std::optional<int64_t>(s.presentedUs) : std::nullopt, clock_.nowUs() + kOpDeadlineUs);
+    restoring_ = true;
+  }
 }
 
 void Controller::onMediaLost(uint64_t g) {

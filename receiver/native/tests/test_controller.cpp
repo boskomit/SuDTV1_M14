@@ -10,6 +10,7 @@ struct FakePb : IPlayback {
   std::vector<PlaybackRequest> started; std::vector<uint64_t> cancelled;
   void start(const PlaybackRequest& r) override { started.push_back(r); }
   void cancel(uint64_t g) override { cancelled.push_back(g); }
+  void setGain(float) override {}
 };
 struct Rig {
   FakeClock c; FakePb p; Controller k{c, p};

@@ -16,3 +16,4 @@ servers/metadata/.venv/
 receiver/android/app/src/main/jniLibs/
 receiver/android/app/src/main/obj/
 receiver/android/app/gst-android-build/
+third_party/

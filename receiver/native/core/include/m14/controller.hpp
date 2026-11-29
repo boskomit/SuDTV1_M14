@@ -13,11 +13,13 @@ enum class Quality { High, Low };
 enum class Mode { Live, Rewind };
 enum class State { Idle, Starting, Live, Rewind, Switching, Recovering, Unavailable, Released };
 enum class OpKind { None, Zap, Rewind, Quality, GoLive, Recovery };
-enum class ErrorCode { None, Timeout, PlaybackFailed, MediaLost, RestoreFailed };
-enum class Notice { None, BoundaryReached, NoEarlierContent };
+enum class ErrorCode { None, Timeout, PlaybackFailed, MediaLost, RestoreFailed, RtspRejected, NetworkTimeout, NoUsableMedia, InvalidAnchorOrTs, DecoderOrSurface };
+enum class Notice { None, BoundaryReached, NoEarlierContent, TimingUnavailable };
 
 struct PlaybackRequest {
-  std::string requestId;
+  std::string requestId;   // "<instanceId>.<sessionToken>.<n>", globally unique per operation
+  std::string instanceId;  // broadcast instance this request belongs to (stale anchors are rejected)
+  std::string rtspBase;    // catalogue rtspUri prefix for (service, quality); filled by the Receiver before dispatch
   std::string service;
   Quality quality;
   Mode mode;
@@ -32,6 +34,7 @@ struct IClock {
 struct IPlayback {
   virtual void start(const PlaybackRequest&) = 0;
   virtual void cancel(uint64_t generation) = 0;
+  virtual void setGain(float gain) = 0;  // effective gain = mute ? 0 : volume * framework gain
   virtual ~IPlayback() = default;
 };
 
@@ -69,12 +72,20 @@ class Controller {
   static constexpr int64_t kOpDeadlineUs = 10000000;
   static constexpr int64_t kMediaLossUs = 5000000;
 
-  Controller(IClock& clock, IPlayback& playback, std::string instanceId = "inst");
+  static constexpr int64_t kAnchorMaxAgeUs = 30000000;  // live reference older than this is not trusted (TR-16)
+
+  Controller(IClock& clock, IPlayback& playback, std::string requestNamespace = "inst.s0");
+  // Request-id namespace "<instanceId>.<sessionToken>"; instance id comes from the catalogue.
+  void setRequestNamespace(std::string ns, std::string instanceId) { ns_ = std::move(ns); instance_ = std::move(instanceId); }
 
   // Catalogue is kept in ascending channel-number order.
   void setCatalogue(std::vector<ServiceEntry> services);
   // Server live position correlated to a client monotonic instant (TR-16).
   void setLiveAnchor(int64_t liveUs, int64_t atMonotonicUs);
+  void clearLiveAnchor() { liveUs_.reset(); liveAtUs_.reset(); }
+  // Surface lifecycle (TR-07): null surface prohibits success and suspends delivery; reattach resumes.
+  void setSurfaceAvailable(bool available);
+  bool surfaceAvailable() const { return surface_; }
 
   // --- viewer commands ---
   void zapNext();
@@ -88,7 +99,7 @@ class Controller {
 
   // --- playback events (generation-tagged; stale ones are ignored) ---
   void onRendered(uint64_t generation, int64_t contentUs);
-  void onFailed(uint64_t generation);
+  void onFailed(uint64_t generation, ErrorCode code = ErrorCode::PlaybackFailed);
   void onMediaLost(uint64_t generation);
   void onPresentedSample(uint64_t generation, int64_t contentUs);
 
@@ -118,7 +129,10 @@ class Controller {
 
   IClock& clock_;
   IPlayback& pb_;
+  std::string ns_;
   std::string instance_;
+  bool surface_ = true;
+  std::optional<Stable> suspended_;
   std::vector<ServiceEntry> cat_;
   State state_ = State::Idle;
   uint64_t gen_ = 0;
