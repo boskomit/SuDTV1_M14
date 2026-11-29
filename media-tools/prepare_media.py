@@ -113,6 +113,7 @@ def main():
         if max(v) - min(v) > 100_000:
             print("FAIL alignment", k, v); failed = True
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
+    (out / "broadcast.json").write_text(json.dumps(cfg, indent=1))  # config with actual durations
     sys.exit(1 if failed else 0)
 
 
