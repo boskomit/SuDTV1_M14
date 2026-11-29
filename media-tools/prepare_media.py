@@ -25,12 +25,31 @@ def sha256(p):
     return h.hexdigest()
 
 
-def generate(cfg, prog, qname, q, out, dur):
+BITS_T, BITS_P = 14, 4  # machine-readable timecode: frame number (14 bits) + programme index (4 bits)
+
+
+def barcode_filters(width, height, prog_idx):
+    """Visible binary strip along the bottom edge: LSB-first frame number, then programme index.
+    Used as the independent oracle for presented-position checks (TR-28, TC-I04)."""
+    n = BITS_T + BITS_P
+    bw = width // n
+    y = height - 24
+    f = [f"drawbox=x=0:y={y}:w={bw * n}:h=24:color=black:t=fill"]
+    for i in range(BITS_T):
+        f.append(f"drawbox=x={i * bw}:y={y}:w={bw}:h=24:color=white:t=fill:enable='gte(mod(floor(round(t*{FPS})/pow(2,{i})),2),1)'")
+    for i in range(BITS_P):
+        if (prog_idx >> i) & 1:
+            f.append(f"drawbox=x={(BITS_T + i) * bw}:y={y}:w={bw}:h=24:color=white:t=fill")
+    return ",".join(f)
+
+
+def generate(cfg, prog, qname, q, out, dur, prog_idx):
     ts = cfg["mpegts"]
     # Visible timecode of local asset time; audio = tone with a 100 ms beep at each second start.
     text = f"{prog['assetId']} {qname} %{{pts\\:hms}}"
     vf = (f"testsrc2=size={q['width']}x{q['height']}:rate={FPS},"
-          f"drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20")
+          f"drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20,"
+          + barcode_filters(q['width'], q['height'], prog_idx))
     af = (f"sine=frequency={prog['tone']}:sample_rate=48000,"
           f"volume='if(lt(mod(t,1),0.1),1,0.2)':eval=frame")
     dst = out / f"{prog['assetId']}_{qname}.ts"
@@ -103,11 +122,11 @@ def main():
     manifest = {"schemaVersion": 1, "assets": []}
     failed = False
     for svc in cfg["services"]:
-        for prog in svc["programmes"]:
+        for pi, prog in enumerate(svc["programmes"]):
             dur = max(4, round(prog["durationSec"] * a.scale))
             prog["durationSec"] = dur
             for qn, q in cfg["variants"].items():
-                p = generate(cfg, prog, qn, q, out, dur)
+                p = generate(cfg, prog, qn, q, out, dur, pi)
                 errs, kf, d = verify(p, q, dur, cfg)
                 idx = {"assetHash": sha256(p), "assetId": prog["assetId"], "quality": qn,
                        "durationUs": round(d * 1e6), "entries": kf}

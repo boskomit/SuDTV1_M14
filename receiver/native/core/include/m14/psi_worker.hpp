@@ -33,8 +33,11 @@ class PsiWorker {
   Stats stats() const;
   uint64_t generation() const { return generation_; }
   std::optional<PsiResult> result() const;
-  std::optional<int64_t> firstVideoPts() const;
+  std::optional<int64_t> firstVideoPts() const;  // PTS of the first random-access (SPS-led) video PES observed in the received TS
   PsiStats parserStats() const;
+  // Recent video PES PTS (90 kHz, unwrapped) in stream order with the absolute index of the first entry, plus the number
+  // of video PES that preceded the packet in which the PMT completed (the demultiplexer starts after the PMT).
+  std::vector<int64_t> videoPtsRecent(uint64_t* baseIndex, uint64_t* pesBeforePmt, bool* havePmt) const;
 
  private:
   void run();
@@ -52,6 +55,9 @@ class PsiWorker {
   std::string lastJson_;
   std::optional<PsiResult> res_;
   std::optional<int64_t> firstPts_;
+  std::vector<int64_t> recentPts_;
+  uint64_t recentBase_ = 0, pesBeforePmt_ = 0;
+  bool havePmtMark_ = false;
   PsiStats pstats_;
   std::thread th_;
 };

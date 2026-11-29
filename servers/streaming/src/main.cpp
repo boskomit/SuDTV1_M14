@@ -98,7 +98,9 @@ bool openAsset(OpenedAsset& o, const ProgrammeCfg& pc, const std::string& q, std
   o.vi = av_find_best_stream(o.fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
   o.ai = av_find_best_stream(o.fc, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
   if (o.vi < 0 || o.ai < 0) { *err = "streams"; return false; }
-  o.startTs = o.fc->start_time;
+  // Asset-local time 0 is the first video frame (the prepared index and the burned timecode use the same base).
+  AVStream* vs = o.fc->streams[o.vi];
+  o.startTs = av_rescale_q(vs->start_time != AV_NOPTS_VALUE ? vs->start_time : o.fc->start_time, vs->time_base, AVRational{1, 1000000});
   return true;
 }
 
@@ -127,7 +129,7 @@ void Session::run() {
   auto pos = tl.locate(target);
   int64_t cycle = pos->cycle; size_t idx = pos->programmeIndex;
   const int64_t r0 = 2000000;  // keeps DTS non-negative
-  int64_t g0 = -1;
+  int64_t g0 = -1, indexedIdrUs = 0;
   Clock::time_point startWall;
   bool first = true, wallSet = false;
   const int64_t seekLocal = pos->assetOffsetUs;
@@ -145,14 +147,12 @@ void Session::run() {
       auto e = it != G.indexes.end() ? it->second->lookup(seekLocal) : std::nullopt;
       if (!e) { logf("req=%s ERROR no random access point for local %lld", reqId.c_str(), (long long)seekLocal); return; }
       AVStream* vs = oa.fc->streams[oa.vi];
-      int64_t ts = av_rescale_q(oa.startTs + e->timeUs, AVRational{1, 1000000}, vs->time_base);
-      if (av_seek_frame(oa.fc, oa.vi, ts, AVSEEK_FLAG_BACKWARD) < 0) { logf("req=%s ERROR seek", reqId.c_str()); return; }
-      g0 = assetGlobalStart + e->timeUs;
-      actualStartUs = g0; effectiveUs = target;
-      logf("req=%s svc=%s q=%s %s target=%lld asset=%s cycle=%lld idx=%zu idr=%lld actualStart=%lld",
-           reqId.c_str(), svc.c_str(), quality.c_str(), live ? "LIVE" : "HIST", (long long)target,
-           pc.assetId.c_str(), (long long)cycle, idx, (long long)e->timeUs, (long long)g0);
-      startWall = Clock::now();
+      // Seek to the indexed IDR. The start that is reported (anchor) is taken from the first random-access packet that is
+      // really sent, never from the index value (they are compared and any difference is logged).
+      // Byte seek to the packet recorded in the index (TR-18 "seek location"): deterministic, always the greatest IDR <= target.
+      (void)vs;
+      if (av_seek_frame(oa.fc, -1, e->pos, AVSEEK_FLAG_BYTE) < 0) { logf("req=%s ERROR seek", reqId.c_str()); return; }
+      indexedIdrUs = e->timeUs;
     }
     int sentEarly = 0;
     bool seenKey = !first;  // after seek, drop packets until the video IDR
@@ -164,6 +164,17 @@ void Session::run() {
       if (!seenKey) {
         if (!(isV && (p->flags & AV_PKT_FLAG_KEY))) { av_packet_unref(p); continue; }
         seenKey = true;
+        if (first) {
+          const int64_t keyPts = p->pts == AV_NOPTS_VALUE ? p->dts : p->pts;
+          const int64_t keyLocal = av_rescale_q(keyPts, st->time_base, AVRational{1, 1000000}) - oa.startTs;
+          g0 = assetGlobalStart + keyLocal;
+          actualStartUs = g0; effectiveUs = target;
+          if (keyLocal != indexedIdrUs) logf("req=%s NOTE first IDR at %lld us differs from index %lld us", reqId.c_str(), (long long)keyLocal, (long long)indexedIdrUs);
+          logf("req=%s svc=%s q=%s %s target=%lld asset=%s cycle=%lld idx=%zu idr=%lld actualStart=%lld",
+               reqId.c_str(), svc.c_str(), quality.c_str(), live ? "LIVE" : "HIST", (long long)target,
+               pc.assetId.c_str(), (long long)cycle, idx, (long long)keyLocal, (long long)g0);
+          startWall = Clock::now();
+        }
       }
       int64_t dts = (p->dts == AV_NOPTS_VALUE ? p->pts : p->dts);
       int64_t tUs = assetGlobalStart + av_rescale_q(dts, st->time_base, AVRational{1, 1000000}) - oa.startTs;

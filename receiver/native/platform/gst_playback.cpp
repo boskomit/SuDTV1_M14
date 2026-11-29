@@ -2,9 +2,14 @@
 
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
+#include <gst/video/video.h>
 #include <gst/video/videooverlay.h>
 
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -31,7 +36,12 @@ struct Sess {
   bool anchorReady = false, anchorInvalid = false, ptsValidated = false;
   bool haveFrame = false, renderedSent = false;
   int64_t actualStartUs = 0, anchorFirstPts = 0;
-  int64_t pts0 = 0, lastPts = 0, lastSampleEmitUs = 0, lastScheduledPts = 0;
+  int64_t pts0 = 0, lastPts = 0, lastSampleEmitUs = 0, lastScheduledPts = 0, idrOffsetUs = 0;
+  bool havePts0 = false;
+  std::deque<int64_t> demuxPts;            // recent decoder-side (tsdemux) video timestamps in us
+  uint64_t demuxCount = 0;                 // absolute number of video buffers tsdemux has emitted
+  std::map<int64_t, int64_t> offs;          // tsdemux PTS (us) -> offset such that TS PTS (us) = tsdemux PTS + offset (per buffer: skew steps are tracked)
+  int64_t anchorFirstUs = 0;
   bool scheduledOnce = false;
   uint64_t rxChunks = 0;
 };
@@ -102,17 +112,24 @@ struct GstPlayback::Impl {
   // ---- presentation observation (TR-28) ----
   // A buffer arriving at the sink pad is not presentation. The frame is reported from a callback on the
   // pipeline clock at its scheduled render instant. Validated against the visible timecode (host tests).
-  struct Pending { Impl* self; std::shared_ptr<Sess> s; std::shared_ptr<std::atomic<bool>> closed; int64_t pts; };
+  struct Pending { Impl* self; std::shared_ptr<Sess> s; std::shared_ptr<std::atomic<bool>> closed; int64_t pts; GstBuffer* buf; GstCaps* caps; };
+
+  // Content position (us on the broadcast timeline) of the frame whose decoder-side PTS is `pts`; s->mx must be held.
+  static bool mapContent(const Sess* s, int64_t pts, int64_t* out) {
+    auto it = s->offs.find(pts);
+    if (it == s->offs.end() || !s->ptsValidated) return false;
+    *out = s->actualStartUs + (pts + it->second - s->anchorFirstUs);
+    return true;
+  }
 
   static void framePresented(Impl* self, const std::shared_ptr<Sess>& s, int64_t pts) {
     if (s->stop) return;
     int64_t content = 0; bool emitRender = false, emitSample = false;
     {
       std::lock_guard<std::mutex> l(s->mx);
-      if (!s->haveFrame) { s->haveFrame = true; s->pts0 = pts; self->trace(s.get(), "first_frame", "pts_us=" + std::to_string(pts)); }
+      if (!s->haveFrame) { s->haveFrame = true; self->trace(s.get(), "first_frame", "pts_us=" + std::to_string(pts) + " decoders=" + decoderNames(s.get())); }
       s->lastPts = pts;
-      if (!s->anchorReady || !s->ptsValidated) return;  // no success without a verified anchor/PTS mapping
-      content = s->actualStartUs + (pts - s->pts0);
+      if (!mapContent(s.get(), pts, &content)) return;  // no success without a verified anchor/PTS mapping
       if (!s->renderedSent) { s->renderedSent = true; emitRender = true; }
       const int64_t now = monoUs();
       if (now - s->lastSampleEmitUs >= 200000) { s->lastSampleEmitUs = now; emitSample = true; }
@@ -121,20 +138,64 @@ struct GstPlayback::Impl {
     else if (emitSample) self->ev.onSample(s->gen, content);
   }
 
-  // Both the anchor and the observed first video PES PTS must be present and consistent.
+  // Names of the decoder elements actually in use (evidence for the MediaCodec / software decision).
+  static std::string decoderNames(Sess* s) {
+    std::string out;
+    if (!s->pipeline) return out;
+    GstIterator* it = gst_bin_iterate_recurse(GST_BIN(s->pipeline));
+    GValue v = G_VALUE_INIT; bool done = false;
+    while (!done) {
+      switch (gst_iterator_next(it, &v)) {
+        case GST_ITERATOR_OK: {
+          GstElement* e = GST_ELEMENT(g_value_get_object(&v));
+          GstElementFactory* f = gst_element_get_factory(e);
+          if (f) { const gchar* k = gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_KLASS); if (k && g_strrstr(k, "Decoder")) out += std::string(out.empty() ? "" : ",") + GST_OBJECT_NAME(f); }
+          g_value_reset(&v); break; }
+        case GST_ITERATOR_RESYNC: gst_iterator_resync(it); out.clear(); break;
+        default: done = true; break;
+      }
+    }
+    g_value_unset(&v); gst_iterator_free(it);
+    return out;
+  }
+
+  // Pair decoder-side timestamps with the PTS the receiver read from the received TS (own PES parser). tsdemux starts after
+  // the PMT, so its m-th video buffer is the (n0+m)-th video PES, where n0 = video PES that preceded the PMT packet.
+  // The pairing is exact and kept per buffer (keyed by the buffer's PTS, which parser and decoder preserve), so a step in the
+  // demultiplexer's timestamp skew correction is followed instead of averaged away. TS PTS (us) = tsdemux PTS (us) + offs[pts].
+  static void updateOffsets(Sess* s, const std::vector<int64_t>& tsTicks, uint64_t base, uint64_t n0) {
+    std::lock_guard<std::mutex> l(s->mx);
+    const uint64_t firstAbs = s->demuxCount - s->demuxPts.size();
+    for (size_t i = 0; i < s->demuxPts.size(); ++i) {
+      const int64_t g = s->demuxPts[i];
+      if (s->offs.count(g)) continue;
+      const uint64_t tsAbs = n0 + firstAbs + i;
+      if (tsAbs < base || tsAbs - base >= tsTicks.size()) continue;
+      s->offs[g] = tsTicks[tsAbs - base] * 1000000 / 90000 - g;
+    }
+    while (s->offs.size() > 600) s->offs.erase(s->offs.begin());
+  }
+
   static void tryValidate(Impl* self, const std::shared_ptr<Sess>& s) {
-    bool fire = false; int64_t content = 0; bool invalid = false;
+    if (!s->psi) return;
+    uint64_t base = 0, n0 = 0; bool havePmt = false;
+    std::vector<int64_t> ticks = s->psi->videoPtsRecent(&base, &n0, &havePmt);
+    if (!havePmt) return;
+    updateOffsets(s.get(), ticks, base, n0);
+    bool fire = false, invalid = false; int64_t content = 0;
     {
       std::lock_guard<std::mutex> l(s->mx);
-      if (s->ptsValidated || !s->anchorReady || !s->psi) return;
-      auto first = s->psi->firstVideoPts();
-      if (!first) return;
-      const int64_t d = *first - s->anchorFirstPts;  // the receiver may join a little after the first PES, never before
-      if (d < 0 || d > 90000) { invalid = true; s->anchorInvalid = true; }
+      if (!s->anchorReady || s->offs.empty() || ticks.empty() || s->ptsValidated) return;
+      // The server's first emitted frame must precede (or equal) what the receiver observed; stale anchors are rejected.
+      const int64_t first = ticks.front();
+      const int64_t anchorTicks = unwrapPts33(first, uint64_t(s->anchorFirstPts));
+      s->anchorFirstUs = anchorTicks * 1000000 / 90000;
+      const int64_t d = first - anchorTicks;
+      if (d < -90000 || d > 30 * 90000) { invalid = true; s->anchorInvalid = true; }
       else {
         s->ptsValidated = true;
-        self->trace(s.get(), "anchor_validated", "first_pts_delta_90k=" + std::to_string(d));
-        if (s->haveFrame && !s->renderedSent) { s->renderedSent = true; fire = true; content = s->actualStartUs + (s->lastPts - s->pts0); }
+        self->trace(s.get(), "anchor_validated", "first_observed_minus_anchor_90k=" + std::to_string(d));
+        if (s->haveFrame && !s->renderedSent && mapContent(s.get(), s->lastPts, &content)) { s->renderedSent = true; fire = true; }
       }
     }
     if (invalid) self->ev.onFailed(s->gen, ErrorCode::InvalidAnchorOrTs, "video PTS in received TS does not match the server anchor");
@@ -143,7 +204,23 @@ struct GstPlayback::Impl {
 
   static gboolean onClock(GstClock*, GstClockTime, GstClockID id, gpointer user) {
     auto* p = static_cast<Pending*>(user);
-    if (!p->closed->load()) framePresented(p->self, p->s, p->pts);
+    if (!p->closed->load()) {
+      framePresented(p->self, p->s, p->pts);
+      if (p->buf && p->self->cfg.frameProbe) {
+        int64_t est = -1;
+        { std::lock_guard<std::mutex> l(p->s->mx); if (!mapContent(p->s.get(), p->pts, &est)) est = -1; }
+        GstVideoInfo vi;
+        if (est >= 0 && p->caps && gst_video_info_from_caps(&vi, p->caps)) {
+          GstVideoFrame vf;
+          if (gst_video_frame_map(&vf, &vi, p->buf, GST_MAP_READ)) {
+            p->self->cfg.frameProbe(p->s->gen, est, static_cast<const uint8_t*>(GST_VIDEO_FRAME_PLANE_DATA(&vf, 0)), GST_VIDEO_FRAME_WIDTH(&vf), GST_VIDEO_FRAME_HEIGHT(&vf), GST_VIDEO_FRAME_PLANE_STRIDE(&vf, 0));
+            gst_video_frame_unmap(&vf);
+          }
+        }
+      }
+    }
+    if (p->buf) gst_buffer_unref(p->buf);
+    if (p->caps) gst_caps_unref(p->caps);
     gst_clock_id_unref(id);
     delete p;
     return TRUE;
@@ -176,8 +253,10 @@ struct GstPlayback::Impl {
     if (g_object_class_find_property(G_OBJECT_GET_CLASS(sink), "ts-offset")) g_object_get(sink, "ts-offset", &tsOff, nullptr);
     GstClockTime when = gst_element_get_base_time(sink) + rt + (tsOff > 0 ? GstClockTime(tsOff) : 0);
     GstClockID id = gst_clock_new_single_shot_id(clk, when);
-    auto* pend = new Pending{self, s, self->closed, ptsUs};
-    if (gst_clock_id_wait_async(id, onClock, pend, nullptr) != GST_CLOCK_OK) { gst_clock_id_unref(id); delete pend; }
+    GstBuffer* keep = nullptr; GstCaps* kcaps = nullptr;
+    if (self->cfg.frameProbe) { keep = gst_buffer_ref(b); kcaps = gst_pad_get_current_caps(pad); }
+    auto* pend = new Pending{self, s, self->closed, ptsUs, keep, kcaps};
+    if (gst_clock_id_wait_async(id, onClock, pend, nullptr) != GST_CLOCK_OK) { gst_clock_id_unref(id); if (pend->buf) gst_buffer_unref(pend->buf); if (pend->caps) gst_caps_unref(pend->caps); delete pend; }
     gst_object_unref(clk);
     tryValidate(self, s);
     return GST_PAD_PROBE_OK;
@@ -234,6 +313,19 @@ struct GstPlayback::Impl {
     if (err) { self->trace(s, "chain_error", err->message); g_error_free(err); }
     gst_caps_unref(caps);
     gst_object_unref(bin);
+  }
+
+  // Records the decoder-side (tsdemux) video timestamps; the demux output precedes parser and decoder, so frames the
+  // decoder later drops are still paired correctly with the TS.
+  static GstPadProbeReturn onDemuxVideo(GstPad*, GstPadProbeInfo* info, gpointer user) {
+    auto* raw = static_cast<Sess*>(static_cast<void**>(user)[1]);
+    GstBuffer* b = GST_PAD_PROBE_INFO_BUFFER(info);
+    if (!GST_BUFFER_PTS_IS_VALID(b)) return GST_PAD_PROBE_OK;
+    std::lock_guard<std::mutex> l(raw->mx);
+    raw->demuxPts.push_back(int64_t(GST_BUFFER_PTS(b) / 1000));
+    ++raw->demuxCount;
+    if (raw->demuxPts.size() > 64) raw->demuxPts.pop_front();
+    return GST_PAD_PROBE_OK;
   }
 
   static void onRtspPad(GstElement*, GstPad*, gpointer user) {
@@ -305,7 +397,7 @@ struct GstPlayback::Impl {
     d << " ! rtpmp2tdepay ! tee name=t "
          "t. ! queue max-size-bytes=" << cfg.psiQueueBytes << " max-size-buffers=0 max-size-time=0 leaky=downstream ! appsink name=psi sync=false "
          "t. ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! tsdemux name=d "
-         "d. ! video/x-h264 ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! h264parse ! decodebin name=vdec "
+         "d. ! video/x-h264 ! queue name=vq max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! h264parse ! decodebin name=vdec "
          "d. ! audio/mpeg ! queue max-size-bytes=0 max-size-buffers=0 max-size-time=" << cfg.playbackQueueNs << " ! aacparse ! decodebin name=adec";
     GError* err = nullptr;
     s->pipeline = gst_parse_launch(d.str().c_str(), &err);
@@ -319,6 +411,12 @@ struct GstPlayback::Impl {
       GstElement* dec = gst_bin_get_by_name(GST_BIN(s->pipeline), name);
       g_signal_connect(dec, "pad-added", G_CALLBACK(onDecodedPad), ud);
       gst_object_unref(dec);
+    }
+    {
+      GstElement* vq = gst_bin_get_by_name(GST_BIN(s->pipeline), "vq");
+      GstPad* qp = gst_element_get_static_pad(vq, "sink");
+      gst_pad_add_probe(qp, GST_PAD_PROBE_TYPE_BUFFER, onDemuxVideo, ud, nullptr);
+      gst_object_unref(qp); gst_object_unref(vq);
     }
     GstElement* src = gst_bin_get_by_name(GST_BIN(s->pipeline), "src");
     g_signal_connect(src, "pad-added", G_CALLBACK(onRtspPad), ud);
@@ -355,15 +453,16 @@ struct GstPlayback::Impl {
 
 GstPlayback::GstPlayback(GstPlaybackConfig cfg, PlaybackEvents& ev) : d_(new Impl(std::move(cfg), ev)) {
   gst_init(nullptr, nullptr);
-  if (!d_->cfg.preferMediaCodec) {
+  {
     GList* l = gst_registry_get_feature_list(gst_registry_get(), GST_TYPE_ELEMENT_FACTORY);
     for (GList* i = l; i; i = i->next) {
       const gchar* n = gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(i->data));
-      if (g_str_has_prefix(n, "amc")) gst_plugin_feature_set_rank(GST_PLUGIN_FEATURE(i->data), GST_RANK_NONE);
+      const bool amcVideo = g_str_has_prefix(n, "amcviddec"), amcAudio = g_str_has_prefix(n, "amcauddec");
+      if ((amcVideo && !d_->cfg.preferMediaCodec) || (amcAudio && !d_->cfg.mediaCodecAudio)) gst_plugin_feature_set_rank(GST_PLUGIN_FEATURE(i->data), GST_RANK_NONE);
     }
     gst_plugin_feature_list_free(l);
-    ev.onTrace("TRACE ev=decoder_policy software (MediaCodec amc* demoted)");
-  } else ev.onTrace("TRACE ev=decoder_policy prefer MediaCodec, software fallback");
+    ev.onTrace(std::string("TRACE ev=decoder_policy video=") + (d_->cfg.preferMediaCodec ? "MediaCodec-preferred" : "software") + " audio=" + (d_->cfg.mediaCodecAudio ? "MediaCodec-preferred" : "software"));
+  }
   d_->ctx = g_main_context_new();
   d_->loop = g_main_loop_new(d_->ctx, FALSE);
   d_->th = std::thread([this] {

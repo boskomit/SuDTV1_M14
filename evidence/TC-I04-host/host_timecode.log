@@ -1,0 +1,35 @@
+ok   waitFor([&] { return sink.get().state == State::Live; }, 10000): live starts
+   live probe  0 gen=1 est=104.240 oracle=104.240 err=+0 ms
+   live probe  1 gen=1 est=104.480 oracle=104.480 err=+0 ms
+   live probe  2 gen=1 est=104.720 oracle=104.720 err=+0 ms
+   live probe  3 gen=1 est=104.960 oracle=104.960 err=+0 ms
+   live probe  4 gen=1 est=105.200 oracle=105.200 err=+0 ms
+   live probe  5 gen=1 est=105.440 oracle=105.440 err=+0 ms
+   live probe  6 gen=1 est=105.680 oracle=105.680 err=+0 ms
+   live probe  7 gen=1 est=105.920 oracle=105.920 err=+0 ms
+   live probe  8 gen=1 est=106.120 oracle=106.120 err=+0 ms
+   live probe  9 gen=1 est=106.320 oracle=106.320 err=+0 ms
+   live probe 10 gen=1 est=106.520 oracle=106.520 err=+0 ms
+   live probe 11 gen=1 est=106.720 oracle=106.720 err=+0 ms
+   live probe 12 gen=1 est=106.920 oracle=106.920 err=+0 ms
+   live probe 13 gen=1 est=107.120 oracle=107.120 err=+0 ms
+   live probe 14 gen=1 est=107.320 oracle=107.320 err=+0 ms
+   live probe 15 gen=1 est=107.520 oracle=107.520 err=+0 ms
+   live probe 16 gen=1 est=107.720 oracle=107.720 err=+0 ms
+   live probe 17 gen=1 est=107.960 oracle=107.960 err=+0 ms
+   live probe 18 gen=1 est=108.160 oracle=108.160 err=+0 ms
+   live probe 19 gen=1 est=108.360 oracle=108.360 err=+0 ms
+   live probe 20 gen=1 est=108.560 oracle=108.560 err=+0 ms
+   live probe 21 gen=1 est=108.760 oracle=108.760 err=+0 ms
+   live probe 22 gen=1 est=108.960 oracle=108.960 err=+0 ms
+   live probe 23 gen=1 est=109.160 oracle=109.160 err=+0 ms
+ok   live.size() >= 15 && maxLiveErr <= 100: live: 24 frames compared, max |estimate - independent timecode| = 0 ms
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Rewind && s.generation > genBefore; }, 10000): rewind presents
+ok   !hist.empty(): frames identified after rewind (9)
+ok   err <= 2.0: NFR-09: first identified frame after rewind is 0.256 s from the independent target (limit 2 s)
+ok   maxE <= 100: rewind: estimate vs timecode max error 0 ms over 9 frames
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Rewind && s.generation > genQ && s.quality && *s.quality == Quality::Low; }, 10000): quality switch in rewind
+ok   d <= 2.0 + 2.5: NFR-10: first frame of the new variant is 0.144 s from the position at selection (limit 2 s excl. switch time ~2.5 s)
+ok   waitFor([&] { return sink.get().state == State::Live; }, 10000): go live
+ok   !live2.empty() && maxErr2 <= 100: live after Go Live: estimate vs timecode max error 0 ms (20 frames)
+TIMECODE CHECK OK

@@ -10,10 +10,12 @@ using namespace m14; using namespace fx;
 static Bytes goodStream(int& pcc, int& mcc, int vpid = 0x101) {
   Bytes t; app(t, packetize(0, pat({{1, 0x100}}), pcc)); app(t, packetize(0x100, pmt(1, vpid, {{0x1B, vpid}, {0x0F, vpid + 1}}), mcc)); return t;
 }
-static Bytes pesPacket(int pid, uint64_t pts, int& cc) {
+static Bytes pesPacket(int pid, uint64_t pts, int& cc, bool sps = true) {
   Bytes pk(188, 0xFF); pk[0] = 0x47; pk[1] = 0x40 | (pid >> 8); pk[2] = pid & 0xFF; pk[3] = 0x10 | (cc++ & 0xF);
   uint8_t* p = &pk[4]; p[0] = 0; p[1] = 0; p[2] = 1; p[3] = 0xE0; p[4] = 0; p[5] = 0; p[6] = 0x80; p[7] = 0x80; p[8] = 5;
   p[9] = 0x21 | ((pts >> 29) & 0x0E); p[10] = (pts >> 22) & 0xFF; p[11] = 0x01 | ((pts >> 14) & 0xFE); p[12] = (pts >> 7) & 0xFF; p[13] = 0x01 | ((pts << 1) & 0xFE);
+  const uint8_t nal[] = {0, 0, 0, 1, 0x09, 0xF0, 0, 0, 0, 1, uint8_t(sps ? 0x67 : 0x41), 0x42};   // AUD then SPS (IDR AU) or a P slice
+  std::memcpy(p + 14, nal, sizeof nal);
   return pk;
 }
 template <class F> static bool waitFor(F f, int ms = 2000) { for (int i = 0; i < ms / 5; ++i) { if (f()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(5)); } return false; }
@@ -25,11 +27,17 @@ int main() {
     CHECK(unwrapPts33(W + 90000, W - 90000 + 0) == W - 90000 + 0 || unwrapPts33(W + 90000, uint64_t(W - 90000)) == W - 90000);  // slight reorder backwards
     CHECK(unwrapPts33(0, 12345) == 12345);
     int cc = 0; Bytes a = pesPacket(0x101, 324271919, cc), b = pesPacket(0x101, (uint64_t(1) << 33) - 10, cc), c = pesPacket(0x101, 100, cc);
-    VideoPtsTracker t; t.reset(0x101);
+    VideoPtsTracker t; t.reset();
     t.feed(a.data(), a.size());
-    CHECK(t.firstPts() && *t.firstPts() == 324271919);
-    VideoPtsTracker w; w.reset(0x101); w.feed(b.data(), b.size()); w.feed(c.data(), c.size());
+    CHECK(t.firstPts() && *t.firstPts() == 324271919 && t.firstIdrPts() && *t.firstIdrPts() == 324271919);
+    VideoPtsTracker w; w.reset(); w.feed(b.data(), b.size()); w.feed(c.data(), c.size());
     CHECK(w.firstPts() && *w.firstPts() == W - 10 && w.lastPts() && *w.lastPts() == W + 100);   // unwrapped monotonic
+    VideoPtsTracker m; m.reset(); int c2 = 0;                              // join mid-GOP: P-slice PES first, IDR later
+    Bytes pf = pesPacket(0x101, 1000, c2, false), ik = pesPacket(0x101, 91000, c2, true);
+    m.feed(pf.data(), pf.size()); m.feed(ik.data(), ik.size());
+    CHECK(m.firstPts() && *m.firstPts() == 1000 && m.firstIdrPts() && *m.firstIdrPts() == 91000);   // the decoder can only start at the SPS-led AU
+    VideoPtsTracker o; o.reset(); Bytes other = pesPacket(0x101, 5, c2, true); other[4 + 3] = 0xC0;  // audio stream id: ignored
+    o.feed(other.data(), other.size()); CHECK(!o.firstPts());
   }
   {  // worker: result attributed to the stream, first video PTS captured
     std::atomic<int> results{0}; std::atomic<int64_t> firstPts{-1}; std::atomic<uint64_t> gen{0};

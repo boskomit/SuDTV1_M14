@@ -30,9 +30,13 @@ struct GstPlaybackConfig {
   bool fakeSinks = false;          // host tests: no window/audio device
   int clientPortStart = 0;         // fixed RTP/RTCP client port pair (0: automatic)
   int latencyMs = 150;             // rtspsrc jitter latency (TR-24)
-  bool preferMediaCodec = true;    // prefer Android MediaCodec decoders; false demotes amc* (verified software fallback)
+  bool preferMediaCodec = true;    // prefer Android MediaCodec video decoding; false demotes amc* (verified software fallback)
+  bool mediaCodecAudio = false;    // MediaCodec AAC failed verification on the API 36 TV emulator image (Codec2 "failed config"): software AAC
   size_t psiQueueBytes = 2 << 20;  // parser queue limit (TR-25)
   uint64_t playbackQueueNs = 500000000;  // playback queue limit (TR-25)
+  // Test instrumentation (TR-28/TC-I04): called at the frame's presentation instant with the decoded luma plane and the
+  // content position the adapter estimated for it. Never used by the product path.
+  std::function<void(uint64_t gen, int64_t contentUsEstimate, const uint8_t* luma, int width, int height, int stride)> frameProbe;
   std::function<HttpResult(const std::string& url, int timeoutMs, const std::atomic<bool>* cancel)> httpGet;  // default: libcurl
 };
 

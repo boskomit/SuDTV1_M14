@@ -33,6 +33,13 @@ bool PsiWorker::push(const uint8_t* d, size_t n) {
 PsiWorker::Stats PsiWorker::stats() const { std::lock_guard<std::mutex> l(mx_); return st_; }
 std::optional<PsiResult> PsiWorker::result() const { std::lock_guard<std::mutex> l(mx_); return res_; }
 std::optional<int64_t> PsiWorker::firstVideoPts() const { std::lock_guard<std::mutex> l(mx_); return firstPts_; }
+std::vector<int64_t> PsiWorker::videoPtsRecent(uint64_t* base, uint64_t* pesBeforePmt, bool* havePmt) const {
+  std::lock_guard<std::mutex> l(mx_);
+  if (base) *base = recentBase_;
+  if (pesBeforePmt) *pesBeforePmt = pesBeforePmt_;
+  if (havePmt) *havePmt = havePmtMark_;
+  return recentPts_;
+}
 PsiStats PsiWorker::parserStats() const { std::lock_guard<std::mutex> l(mx_); return pstats_; }
 
 void PsiWorker::run() {
@@ -46,23 +53,23 @@ void PsiWorker::run() {
       disc = discontinuity_; discontinuity_ = false;
     }
     if (disc) asm_.signalDiscontinuity();  // overflow: reset partial sections, wait for next tables
-    asm_.feed(chunk.data(), chunk.size());
-    std::optional<PsiResult> fresh; std::optional<int64_t> firstPts;
-    const auto& r = asm_.result();
-    if (r) {
-      std::string js = r->toJson();
-      if (js != lastJson_) {
-        lastJson_ = js;
-        fresh = r;
-        uint16_t vpid = 0;
-        for (auto& e : r->streams) if (e.streamType == 0x1B || e.streamType == 0x02 || e.streamType == 0x24) { vpid = e.pid; break; }
-        pts_.reset(vpid);
-      }
+    std::optional<PsiResult> fresh;
+    uint64_t pmtMark = 0; bool markNow = false;
+    // Packet by packet, so the exact stream position of PAT/PMT completion relative to the video PES is known.
+    for (size_t off = 0; off + 188 <= chunk.size(); off += 188) {
+      const bool hadResult = asm_.result().has_value();
+      asm_.feed(chunk.data() + off, 188);
+      const auto& r = asm_.result();
+      if (r && !hadResult && !havePmtMark_) { pmtMark = pts_.count(); markNow = true; }
+      if (r) { std::string js = r->toJson(); if (js != lastJson_) { lastJson_ = js; fresh = r; } }
+      pts_.feed(chunk.data() + off, 188);   // independent of PAT/PMT: nothing is missed while tables are still arriving
     }
-    if (r) { pts_.feed(chunk.data(), chunk.size()); firstPts = pts_.firstPts(); }
+    std::optional<int64_t> firstPts = pts_.firstIdrPts();
     {
       std::lock_guard<std::mutex> l(mx_);
       pstats_ = asm_.stats();
+      recentPts_ = pts_.recent(&recentBase_);
+      if (markNow) { pesBeforePmt_ = pmtMark; havePmtMark_ = true; }
       if (fresh) res_ = fresh;
       if (firstPts) firstPts_ = firstPts;
     }
