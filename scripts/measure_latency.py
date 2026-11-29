@@ -20,7 +20,7 @@ def events():
     ev = []
     for l in out.splitlines():
         m = re.match(r"\s*(\d+\.\d+)\s+\d+\s+\d+\s+I (M14CMD|M14EVT)\s*: (.*)", l)
-        if m: ev.append((float(m.group(1)), m.group(2), m.group(3)))
+        if m and (m.group(2) == "M14CMD" or m.group(3).startswith("presented")): ev.append((float(m.group(1)), m.group(2), m.group(3)))
     return ev
 
 def attempt(kind, act, timeout=10.0):
