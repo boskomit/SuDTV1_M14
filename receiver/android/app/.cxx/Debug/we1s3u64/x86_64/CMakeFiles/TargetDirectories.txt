@@ -1,4 +1,0 @@
-/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86_64/CMakeFiles/m14_core.dir
-/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86_64/CMakeFiles/m14jni.dir
-/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86_64/CMakeFiles/edit_cache.dir
-/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/.cxx/Debug/we1s3u64/x86_64/CMakeFiles/rebuild_cache.dir

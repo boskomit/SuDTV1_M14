@@ -1,9 +1,0 @@
-# ninja log v5
-864	882	1795964456580048007	/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/build/intermediates/cxx/Debug/we1s3u64/obj/x86_64/libm14jni.so	b9f7cdebcfb97748
-1	637	1795964456329047154	CMakeFiles/m14_core.dir/home/pavle/Desktop/faks/cetvrta_god/Digitalna_televizija_1/repo/receiver/native/core/src/controller.cpp.o	294a48e50cf05906
-856	864	1795964456562047946	libm14_core.a	2844be43aacb6c3a
-1	544	1795964456236046838	CMakeFiles/m14jni.dir/jni_bridge.cpp.o	e374bf4fb7787448
-0	855	1795964456544047885	CMakeFiles/m14_core.dir/home/pavle/Desktop/faks/cetvrta_god/Digitalna_televizija_1/repo/receiver/native/core/src/psi.cpp.o	8dce45af848b69ca
-0	548	1795964456241046855	CMakeFiles/m14_core.dir/home/pavle/Desktop/faks/cetvrta_god/Digitalna_televizija_1/repo/receiver/native/core/src/timeline.cpp.o	9b3f15be050d3228
-4	1743	1795965242555695322	CMakeFiles/m14jni.dir/jni_bridge.cpp.o	e374bf4fb7787448
-1743	1777	1795965242610695506	/home/pavle/Desktop/faks/cetvrta god/Digitalna televizija 1/repo/receiver/android/app/build/intermediates/cxx/Debug/we1s3u64/obj/x86_64/libm14jni.so	b9f7cdebcfb97748
