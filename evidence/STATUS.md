@@ -1,21 +1,20 @@
-# Verification status (actual, host-only)
+# Verification status (actual results only)
 
-Environment: Ubuntu 24.04, g++ 13.3, CMake 3.28, ASan+UBSan build, ffmpeg/ffprobe from apt.
+Per-test table: `evidence/results.csv` (statuses PASS / PARTIAL / NOT EXECUTED; nothing is claimed beyond the cited evidence).
+Environment: `evidence/environment.md`. Compliance record: `docs/DEVIATIONS.md`. Run instructions: `docs/RUNBOOK.md`, `docs/ANDROID.md`.
 
-| Test | Status | Actual |
-|---|---|---|
-| TC-U01 timeline | PASS (host) | `ctest` TC-U01_timeline; expected vectors written independently of the code |
-| TC-U03/U04 PAT/PMT | PASS (host) | `ctest` TC-U03_U04_psi; bitwise CRC oracle differs from library's table CRC |
-| TC-U05/U06 controller | PASS (host) | `ctest` TC-U05_U06_controller; fake clock and player |
-| TC-I05 (partial) | NOT VERIFIABLE yet | `psi_dump` equals ffprobe on ffmpeg-generated files, but those are local files, not TS received over RTP |
-| TC-U02, U07, U08, I01–I04, I06, G01–G03, A01–A10, R01 | NOT EXECUTED | |
+## Summary
+- Host unit/integration tests: 7 receiver ctest cases (ASan/UBSan), 1 streaming ctest case, 7 pytest cases: all pass; clean-checkout build verified (R01).
+- Presented position vs an independent burned-in timecode (host): 0 ms error; rewind 0.26 s from the independent target (limit 2 s); quality switch 0.15 s (limit 2 s).
+- Android TV emulator: latency 5 x 20 attempts all within limits (median ~0.72 s); 100-operation stress without orphan sessions; 30-minute continuity without stall.
+- A/V synchronization (host, independent cues): 56 cue pairs, worst 19 ms (limit 150 ms).
+- Fault injection (host): 8/8 checks; media loss recognised in 4.82 s.
 
-Not yet built: RTSP/streaming server (needs GStreamer dev packages), metadata server,
-Android app/JNI (needs NDK, cmdline-tools, GStreamer Android SDK). No feasibility gate has run.
-
-## Update: servers
-| TC-U02 asset index | PASS (host) | `ctest` in build/streaming |
-| TC-I01 (metadata, python profile) | PARTIAL PASS (host) | pytest: OpenAPI schema validation, independent EPG oracle, 404/503. Not yet run against a live streaming authority end to end by a script |
-| TC-G03/I03 | PARTIAL | see evidence/TC-G03-partial/result.md |
-
-Note: RTSP port is 8556 (not the design's candidate 8554) because the Android emulator's gRPC endpoint occupies host port 8554. Ports are configurable.
+## Not done / not verified (do not treat as passed)
+- No packet capture (pcap): tcpdump needs root. Protocol evidence is an RTSP transcript and the TS captured after depayload.
+- Audible volume/mute (FR-04.02/04.03) not verified: no audio capture path.
+- TC-A02 (guide/service-list UI timing, stale display) not executed; TC-A01/A03/A05/A07 only partially (see results.csv).
+- A/V skew, position accuracy and live lag were measured on the host runtime (where an independent oracle exists), not on the Android runtime.
+- Corrupt-TS fault injection and provider rename/removal cases not executed.
+- Emulator image is API 36 x86 (not the API 28 candidate); MediaCodec is not used for H.264/AAC on this image (software decoders verified in traces).
+- Instructor confirmation of the metadata-server language (FastAPI vs C++) is still pending per the specification; the Python profile is the implemented one.

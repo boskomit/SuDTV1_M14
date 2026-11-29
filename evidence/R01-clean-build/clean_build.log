@@ -1,0 +1,22 @@
+== checkout a174e9c in /tmp/m14-clean-l9I3/repo
+deps ready
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   1.17 sec
+/tmp/m14-clean-l9I3/repo/servers/streaming/src/main.cpp: In function ‘bool {anonymous}::verifyAssets()’:
+/tmp/m14-clean-l9I3/repo/servers/streaming/src/main.cpp:388:25: warning: possibly dangling reference to a temporary [-Wdangling-reference]
+  388 |         const AssetRef& ref = assetRef(pc, q);
+      |                         ^~~
+/tmp/m14-clean-l9I3/repo/servers/streaming/src/main.cpp:388:39: note: the temporary was destroyed at the end of the full expression ‘{anonymous}::assetRef((*(const m14::ProgrammeCfg*)(& pc)), std::__cxx11::basic_string<char>(q, std::allocator<char>()))’
+  388 |         const AssetRef& ref = assetRef(pc, q);
+      |                               ~~~~~~~~^~~~~~~
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.01 sec
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+7 passed, 1 warning in 0.58s
+ok   two-b_low.ts 
+[523768 us] assets verified (2 services)
+APK: /tmp/m14-clean-l9I3/android-build/receiver/android/app/build/outputs/apk/debug/app-debug.apk
+CLEAN BUILD OK (/tmp/m14-clean-l9I3)

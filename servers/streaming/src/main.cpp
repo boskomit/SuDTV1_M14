@@ -385,7 +385,7 @@ bool verifyAssets() {
     for (auto& pc : svc.programmes) {
       std::map<std::string, int64_t> durations;
       for (const char* q : {"high", "low"}) {
-        const AssetRef& ref = assetRef(pc, q);
+        const std::string qs = q; const AssetRef& ref = assetRef(pc, qs);
         const std::string path = G.mediaDir + "/" + ref.path, idxPath = G.mediaDir + "/" + ref.index;
         std::string why;
         auto idx = AssetIndex::load(idxPath, path, &why);   // binds the index to the asset hash
