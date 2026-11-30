@@ -398,8 +398,14 @@ bool verifyAssets() {
         bool good = vi >= 0 && ai >= 0;
         if (good) {
           auto* v = fc->streams[vi]->codecpar; auto* a = fc->streams[ai]->codecpar;
+          // Ubuntu 22.04 ships the libavcodec API preceding AVChannelLayout.
+#if LIBAVUTIL_VERSION_MAJOR >= 57
+          const int audioChannels = a->ch_layout.nb_channels;
+#else
+          const int audioChannels = a->channels;
+#endif
           good = v->codec_id == AV_CODEC_ID_H264 && v->format == AV_PIX_FMT_YUV420P && a->codec_id == AV_CODEC_ID_AAC && a->sample_rate == 48000 &&
-                 a->ch_layout.nb_channels == 2 && fc->streams[vi]->id == G.cfg.videoPid && fc->streams[ai]->id == G.cfg.audioPid &&
+                 audioChannels == 2 && fc->streams[vi]->id == G.cfg.videoPid && fc->streams[ai]->id == G.cfg.audioPid &&
                  (std::string(q) == "high" ? (v->width == 1280 && v->height == 720) : (v->width == 640 && v->height == 360));
         }
         const int64_t durUs = fc->duration;  // AV_TIME_BASE == microseconds

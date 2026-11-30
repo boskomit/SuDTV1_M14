@@ -6,19 +6,18 @@
     <android.media.tv.TvView android:id="@+id/tvView"
         android:layout_width="match_parent" android:layout_height="match_parent" />
 
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_gravity="top|end" android:orientation="vertical" android:padding="24dp" android:gravity="end">
-        <TextView android:id="@+id/txtDelay" style="@style/Hud" android:text="" />
-        <TextView android:id="@+id/txtQuality" style="@style/Hud" android:text="" />
-        <TextView android:id="@+id/txtVolume" style="@style/Hud" android:text="" />
-    </LinearLayout>
+    <TextView android:id="@+id/txtVolume" style="@style/Hud"
+        android:layout_gravity="top|end" android:layout_margin="24dp"
+        android:background="#CC102030" android:padding="12dp" android:visibility="gone" />
 
     <TextView android:id="@+id/txtNumber" style="@style/Hud"
         android:layout_gravity="top|start" android:layout_margin="24dp" android:textSize="48sp" android:visibility="gone" />
 
     <LinearLayout android:id="@+id/panelInfo" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_gravity="bottom" android:background="#CC102030" android:padding="24dp" android:visibility="gone">
+        android:layout_gravity="bottom" android:orientation="vertical"
+        android:background="#CC102030" android:padding="24dp" android:visibility="gone">
         <TextView android:id="@+id/txtInfo" style="@style/Hud" android:textSize="28sp" />
+        <TextView android:id="@+id/txtPlaybackInfo" style="@style/Hud" android:visibility="gone" />
     </LinearLayout>
 
     <TextView android:id="@+id/txtNotice" style="@style/Hud"

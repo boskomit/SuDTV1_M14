@@ -34,6 +34,7 @@ object NativeBridge {
     @JvmStatic external fun nativeSetMuted(h: Long, muted: Boolean)
     @JvmStatic external fun nativeSetFrameworkGain(h: Long, gain: Float)
     @JvmStatic external fun nativeRetryMetadata(h: Long)
+    @JvmStatic external fun nativeRequestGuide(h: Long)
     @JvmStatic external fun nativeSetSurface(h: Long, surface: Surface?)
     @JvmStatic external fun nativeRelease(h: Long)
 }

@@ -1,4 +1,36 @@
-# Run the demonstration (host Ubuntu 24.04 + Android TV emulator)
+# Run the demonstration on Fedora or Ubuntu
+
+Ubuntu 24.04 is the specification’s reference host. Fedora 45 Workstation has its own package list, Python interpreter, and emulator graphics settings. Run the commands from the checkout as your regular user. The host step prompts for package installation when needed.
+
+## Ubuntu 24.04
+
+```bash
+scripts/install.sh --ubuntu host
+scripts/install.sh --ubuntu android
+scripts/run_demo.sh --ubuntu
+```
+
+## Fedora 45 Workstation
+
+On Fedora, enable [RPM Fusion Free](https://docs.fedoraproject.org/en-US/quick-docs/rpmfusion-setup/) if it is absent. The media tools require FFmpeg with the `libx264` encoder. If `ffmpeg-free` is installed, review and accept the package replacement with:
+
+```bash
+sudo dnf swap ffmpeg-free ffmpeg --allowerasing
+```
+
+The Fedora installer uses Python 3.13 for the metadata virtual environment. Ubuntu uses its system Python 3. Set `M14_PYTHON` to select another compatible interpreter if needed.
+
+```bash
+scripts/install.sh --fedora host
+scripts/install.sh --fedora android
+scripts/run_demo.sh --fedora
+```
+
+## Options for both distributions
+
+Use `all` to combine the host and Android install steps, or `--skip-system-packages` if you have installed the host dependencies yourself. The scripts detect the host distribution when you omit the flag. Add `--no-emulator` to the demo command to start only the servers. Put `M14_MEDIA=media-user` before the demo command to use imported videos. See [Android setup](ANDROID.md) for emulator prerequisites and graphics options.
+
+## Manual procedure
 
 1. `python3 media-tools/prepare_media.py --scale 0.25 --out media` (about 6 s; use the default scale for long programmes)
 2. `cmake -S servers/streaming -B build/streaming && cmake --build build/streaming`

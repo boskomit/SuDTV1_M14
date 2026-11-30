@@ -30,6 +30,7 @@ class Receiver {
   void setFrameworkGain(float g);
   void setSurfaceAvailable(bool a);
   void retryMetadata();
+  void requestGuide();
 
   // Events from the platform adapters (marshalled onto the control executor by the caller)
   void onMetadataResponse(const MetaResponse& r);

@@ -32,8 +32,7 @@ object ReceiverHost : NativeCallback {
     fun removeListener(l: Listener) { listeners.remove(l) }
 
     fun inputId(ctx: Context): String = TvContract.buildInputId(ComponentName(ctx, IptvInputService::class.java))
-    fun epg(serviceId: String): Epg? = epgs[serviceId]?.first
-    fun epgStale(serviceId: String): Boolean = epgs[serviceId]?.second ?: true
+    fun epg(serviceId: String): Epg? = epgs[serviceId]?.first?.takeIf { it.instance == catalogue?.instance }
 
     @Synchronized fun ensure(ctx: Context): Long {
         if (handle != 0L) return handle
@@ -54,6 +53,7 @@ object ReceiverHost : NativeCallback {
     fun setMuted(m: Boolean) { if (h() != 0L) NativeBridge.nativeSetMuted(h(), m) }
     fun setFrameworkGain(g: Float) { if (h() != 0L) NativeBridge.nativeSetFrameworkGain(h(), g) }
     fun retryMetadata() { if (h() != 0L) NativeBridge.nativeRetryMetadata(h()) }
+    fun requestGuide() { if (h() != 0L) NativeBridge.nativeRequestGuide(h()) }
     fun setSurface(s: android.view.Surface?) { if (h() != 0L) NativeBridge.nativeSetSurface(h(), s) }
 
     // ---- NativeCallback (control executor thread) ----
@@ -78,9 +78,9 @@ object ReceiverHost : NativeCallback {
     override fun onEpg(serviceId: String, json: String, stale: Boolean) {
         val e = try { Models.epg(serviceId, json) } catch (ex: Exception) { Log.e(TAG, "epg event: ${ex.message}"); return }
         epgs[serviceId] = e to stale
+        listeners.forEach { it.onModelChanged("epg:$serviceId") }
         projector.execute {
             channelIds[serviceId]?.let { ch -> try { ProviderProjector.syncPrograms(appCtx, ch, e) } catch (ex: Exception) { Log.e(TAG, "program projection failed: ${ex.message}") } }
-            listeners.forEach { it.onModelChanged("epg:$serviceId") }
         }
     }
 

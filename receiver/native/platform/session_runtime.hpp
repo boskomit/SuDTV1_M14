@@ -37,6 +37,7 @@ class SessionRuntime : private PlaybackEvents {
   void setSurfaceAvailable(bool available);
   void setWindowHandle(uintptr_t h);
   void retryMetadata();
+  void requestGuide();
 
  private:
   struct WallClock;

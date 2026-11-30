@@ -1,22 +1,19 @@
 package rs.m14.iptv
 
 import android.media.tv.TvContract
-import android.media.tv.TvInputManager
 import android.media.tv.TvView
-import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.app.Activity
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
-import kotlin.math.abs
 
 /**
  * Project-owned Live TV activity (TR-05/09): a thin View/Presenter over TvView. It never plays media
@@ -24,7 +21,7 @@ import kotlin.math.abs
  * every indicator is rendered from the native snapshot (success is never inferred from a key press).
  */
 class LiveActivity : Activity(), SessionBridge.Listener {
-    private enum class Ui { NORMAL, REWIND, LIST, GUIDE, QUALITY, INFO }
+    private enum class Ui { NORMAL, REWIND, LIST, GUIDE, QUALITY }
 
     private val tag = "LiveActivity"
     private val main = Handler(Looper.getMainLooper())
@@ -37,11 +34,16 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private var rewindSteps = 1
     private var dialogIndex = 0
     private var lastActive: String? = null
-    private var delayText = ""
-    private var qualityText = ""
+    private var infoDetails = false
+    private var haveSnapshot = false
+    private var dismissKey: Int? = null
+    private val menuBackCallback = if (Build.VERSION.SDK_INT >= 33) {
+        OnBackInvokedCallback { closeDialog() }
+    } else null
     private var lastNoticeSeq = 0
     private val modelListener = ReceiverHost.Listener { kind -> main.post { onModelChanged(kind) } }
-    private val hideInfo = Runnable { v(R.id.panelInfo).visibility = View.GONE; if (ui == Ui.INFO) ui = Ui.NORMAL }
+    private val hideInfo = Runnable { v(R.id.panelInfo).visibility = View.GONE }
+    private val hideVolume = Runnable { v(R.id.txtVolume).visibility = View.GONE }
     private val hideNotice = Runnable { v(R.id.txtNotice).visibility = View.GONE }
 
     private fun v(id: Int): View = findViewById(id)
@@ -57,7 +59,6 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             override fun onVideoUnavailable(id: String, reason: Int) { Log.i(tag, "TIF video unavailable reason=$reason") }
         })
         Log.i(tag, NativeBridge.coreSelfTest() + " input=$inputId")
-        updateHud()
         ReceiverHost.addListener(modelListener)
         ReceiverHost.ensure(this)   // the native core starts catalogue retrieval itself (boot refresh)
         main.postDelayed({ if (ReceiverHost.catalogue == null) showError("Service list unavailable. Press Enter to retry.") }, 6000)
@@ -75,6 +76,9 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             v(R.id.txtError).visibility = View.GONE
             tuneService(first.id)
         }
+        if (kind == "catalogue" && ui == Ui.GUIDE) ReceiverHost.requestGuide()
+        if (ui == Ui.GUIDE && (kind == "catalogue" || kind.startsWith("epg:"))) renderDialog()
+        if (kind.startsWith("epg:")) updateInfo()
         if (kind == "catalogue" && v(R.id.txtError).visibility == View.VISIBLE && snap.state == "idle") v(R.id.txtError).visibility = View.GONE
     }
 
@@ -101,12 +105,16 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     override fun onSnapshot(s: PlaybackSnapshot) { main.post { render(s) } }
 
     private fun render(s: PlaybackSnapshot) {
+        val volumeChanged = haveSnapshot && (s.volume != snap.volume || s.muted != snap.muted)
+        haveSnapshot = true
         snap = s
+        if (volumeChanged) showVolume()
         if (s.stable) {
-            delayText = if (s.mode == "live") "LIVE" else "-" + hms((s.delayUs ?: 0) / 1_000_000)
-            qualityText = if (s.quality == "high") "High" else "Low"
             v(R.id.txtError).visibility = View.GONE
-            if (s.active != lastActive) { lastActive = s.active; showInfo(s.active) }
+            if (s.active != lastActive) {
+                lastActive = s.active
+                if (ui == Ui.NORMAL) showInfo(details = false)
+            }
         } else if (s.state == "unavailable") {
             showError(errorText(s.error))
         }
@@ -118,13 +126,15 @@ class LiveActivity : Activity(), SessionBridge.Listener {
                 3 -> showNotice("Live position unknown - try again in a moment")
             }
         }
-        updateHud()
+        updateInfo()
+        if (ui == Ui.GUIDE) renderDialog()
     }
 
-    private fun updateHud() {
-        t(R.id.txtDelay).text = if (snap.stable) delayText else if (snap.state == "idle") "" else "…"
-        t(R.id.txtQuality).text = if (qualityText.isEmpty()) "" else "Quality: $qualityText"
-        t(R.id.txtVolume).text = if (snap.muted) "Muted" else "Vol ${Math.round(snap.volume * 10)}/10"
+    private fun showVolume() {
+        t(R.id.txtVolume).text = if (snap.muted) "Muted" else "Volume ${Math.round(snap.volume * 10)}/10"
+        v(R.id.txtVolume).visibility = View.VISIBLE
+        main.removeCallbacks(hideVolume)
+        main.postDelayed(hideVolume, 2500)
     }
     private fun hms(sec: Long) = String.format(Locale.US, "%02d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
     private fun errorText(code: Int) = when (code) {
@@ -138,32 +148,71 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun showError(msg: String) { t(R.id.txtError).text = msg; v(R.id.txtError).visibility = View.VISIBLE }
     private fun showNotice(msg: String) { t(R.id.txtNotice).text = msg; v(R.id.txtNotice).visibility = View.VISIBLE; main.removeCallbacks(hideNotice); main.postDelayed(hideNotice, 2000) }
 
-    private fun currentProgramme(serviceId: String): String? {
-        val now = System.currentTimeMillis()
-        return ReceiverHost.epg(serviceId)?.programmes?.firstOrNull { now >= it.startUtcMs && now < it.endUtcMs }?.title
-    }
-    private fun showInfo(serviceId: String?) {
-        val svc = services().firstOrNull { it.id == serviceId } ?: return
-        val prog = currentProgramme(svc.id)
-        t(R.id.txtInfo).text = "${svc.number}  ${svc.name}" + (if (prog != null) "  —  $prog" else "")
+    private fun currentProgramme(serviceId: String, now: Long): Programme? =
+        ReceiverHost.epg(serviceId)?.programmes?.firstOrNull { now >= it.startUtcMs && now < it.endUtcMs }
+
+    private fun showInfo(details: Boolean) {
+        if (lastActive == null) return
+        infoDetails = details
         v(R.id.panelInfo).visibility = View.VISIBLE
-        main.removeCallbacks(hideInfo); main.postDelayed(hideInfo, 3000)
+        updateInfo()
+        main.removeCallbacks(hideInfo)
+        main.postDelayed(hideInfo, 3000)
+    }
+
+    private fun updateInfo() {
+        if (v(R.id.panelInfo).visibility != View.VISIBLE) return
+        val svc = services().firstOrNull { it.id == lastActive } ?: return
+        val programme = currentProgramme(svc.id, System.currentTimeMillis())
+        t(R.id.txtInfo).text = "${svc.number}  ${svc.name}" + (programme?.let { "  —  ${it.title}" } ?: "")
+        val details = t(R.id.txtPlaybackInfo)
+        details.visibility = if (infoDetails && snap.stable) View.VISIBLE else View.GONE
+        if (details.visibility == View.VISIBLE) {
+            val position = if (snap.mode == "live") "LIVE" else snap.delayUs?.let { "-" + hms(it / 1_000_000) } ?: "Delay unavailable"
+            val quality = if (snap.quality == "high") "High" else "Low"
+            details.text = "$position  •  Quality: $quality"
+        }
+    }
+
+    private fun guideRows(): List<String> {
+        val now = System.currentTimeMillis()
+        return services().mapNotNull { service ->
+            currentProgramme(service.id, now)?.let { "${service.number}  ${service.name}  —  ${it.title}" }
+        }
     }
     private fun updateNumber() { val n = t(R.id.txtNumber); n.text = digits.toString(); n.visibility = if (digits.isEmpty()) View.GONE else View.VISIBLE }
 
     // ---- dialogs ----
     private fun openDialog(mode: Ui) {
+        hideInfo.run()
+        if (Build.VERSION.SDK_INT >= 33 && ui == Ui.NORMAL && menuBackCallback != null) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, menuBackCallback
+            )
+        }
         ui = mode; dialogIndex = 0
         when (mode) {
             Ui.LIST -> dialogIndex = services().indexOfFirst { it.id == snap.active }.coerceAtLeast(0)
             Ui.QUALITY -> dialogIndex = if (snap.quality == "low") 1 else 0
-            Ui.GUIDE -> dialogIndex = snap.active?.let { id -> val now = System.currentTimeMillis(); ReceiverHost.epg(id)?.programmes?.indexOfFirst { now >= it.startUtcMs && now < it.endUtcMs } } ?: 0
+            Ui.GUIDE -> ReceiverHost.requestGuide()
             Ui.REWIND -> rewindSteps = 1
             else -> {}
         }
         renderDialog()
     }
-    private fun closeDialog() { ui = Ui.NORMAL; v(R.id.panelDialog).visibility = View.GONE }
+    private fun closeDialog() {
+        if (ui == Ui.NORMAL) return
+        if (Build.VERSION.SDK_INT >= 33 && menuBackCallback != null) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(menuBackCallback)
+        }
+        ui = Ui.NORMAL
+        v(R.id.panelDialog).visibility = View.GONE
+    }
+
+    @Deprecated("Android 12 and earlier use the legacy Back callback.")
+    override fun onBackPressed() {
+        if (ui == Ui.NORMAL) super.onBackPressed() else closeDialog()
+    }
     private fun renderDialog() {
         val title: String; val body: String; val hint: String
         when (ui) {
@@ -171,12 +220,9 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             Ui.QUALITY -> { title = "Quality"; body = listOf("High", "Low").mapIndexed { i, s -> (if (i == dialogIndex) "▶ " else "   ") + s + (if ((i == 0) == (snap.quality == "high")) "   (active)" else "") }.joinToString("\n"); hint = "Up/Down: choose   Enter: select   Esc: close" }
             Ui.LIST -> { title = "Services" + (if (ReceiverHost.catalogueStale) " (stale - last valid list)" else ""); val s = services(); body = window(s.map { "${it.number}  ${it.name}" }); hint = "Up/Down: choose   Enter: tune   Esc: close" }
             Ui.GUIDE -> {
-                val id = snap.active ?: snap.desired
-                val svc = services().firstOrNull { it.id == id }
-                val epg = ReceiverHost.epg(id)
-                val fmt = SimpleDateFormat("HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getDefault() }
-                title = "Guide — ${svc?.name ?: "?"}" + (if (epg != null && ReceiverHost.epgStale(id)) " (stale)" else "")
-                body = if (epg == null || epg.programmes.isEmpty()) "No schedule available" else window(epg.programmes.map { "${fmt.format(Date(it.startUtcMs))}–${fmt.format(Date(it.endUtcMs))}  ${it.title}" })
+                val rows = guideRows()
+                title = "Live guide"
+                body = if (rows.isEmpty()) "No live programme information available" else window(rows)
                 hint = "Up/Down: scroll   Esc: close"
             }
             else -> return
@@ -193,17 +239,42 @@ class LiveActivity : Activity(), SessionBridge.Listener {
     private fun dialogSize(): Int = when (ui) {
         Ui.LIST -> services().size
         Ui.QUALITY -> 2
-        Ui.GUIDE -> ReceiverHost.epg(snap.active ?: snap.desired)?.programmes?.size ?: 0
+        Ui.GUIDE -> guideRows().size
         else -> 0
     }
 
     // ---- keyboard (FR-04.05) ----
-    override fun onKeyDown(keyCode: Int, e: KeyEvent): Boolean {
-        val handled = if (ui == Ui.NORMAL || ui == Ui.INFO) normalKey(keyCode, e) else dialogKey(keyCode)
-        return handled || super.onKeyDown(keyCode, e)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        // Android 13+ dispatches Back through the window callback. Keep it
+        // registered until the system completes the Back action.
+        if (key == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT >= 33) {
+            return super.dispatchKeyEvent(event)
+        }
+        if (event.action == KeyEvent.ACTION_UP && key == dismissKey) {
+            dismissKey = null
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN &&
+            (key == KeyEvent.KEYCODE_ESCAPE || key == KeyEvent.KEYCODE_BACK) &&
+            (ui != Ui.NORMAL || key == dismissKey)
+        ) {
+            dismissKey = key
+            closeDialog()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
-    private fun normalKey(k: Int, e: KeyEvent): Boolean {
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT >= 33) {
+            return super.onKeyDown(keyCode, event)
+        }
+        val handled = if (ui == Ui.NORMAL) normalKey(keyCode) else dialogKey(keyCode)
+        return handled || super.onKeyDown(keyCode, event)
+    }
+
+    private fun normalKey(k: Int): Boolean {
         when (k) {
             KeyEvent.KEYCODE_DPAD_UP -> relative(+1)
             KeyEvent.KEYCODE_DPAD_DOWN -> relative(-1)
@@ -214,7 +285,7 @@ class LiveActivity : Activity(), SessionBridge.Listener {
             KeyEvent.KEYCODE_G -> openDialog(Ui.GUIDE)
             KeyEvent.KEYCODE_Q -> openDialog(Ui.QUALITY)
             KeyEvent.KEYCODE_L -> openDialog(Ui.LIST)
-            KeyEvent.KEYCODE_I -> showInfo(snap.active)
+            KeyEvent.KEYCODE_I -> showInfo(details = true)
             KeyEvent.KEYCODE_DEL -> openDialog(Ui.REWIND)          // first Backspace: 30 s
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> confirmNumber()
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> {
@@ -279,5 +350,10 @@ class LiveActivity : Activity(), SessionBridge.Listener {
         renderDialog()
     }
 
-    override fun onDestroy() { ReceiverHost.removeListener(modelListener); main.removeCallbacksAndMessages(null); super.onDestroy() }
+    override fun onDestroy() {
+        closeDialog()
+        ReceiverHost.removeListener(modelListener)
+        main.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
 }

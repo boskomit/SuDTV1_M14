@@ -30,21 +30,21 @@ Sve je pisano po odobrenoj specifikaciji (`specification/`), a stvarno stanje i 
 
 ## 2. Instalacija
 
-Potrebno: Ubuntu 22.04/24.04 (testirano na 24.04), ~2 GB za host deo, ~15 GB i dobra veza za Android deo (SDK, NDK, emulator, GStreamer Android SDK 1.2 GB).
+Potrebno je računalo s Ubuntuom ili Fedorom 45, oko 2 GB za host dio i oko 15 GB za Android SDK, NDK, emulator i GStreamer Android SDK. Na Fedori je potreban FFmpeg iz RPM Fusion Free. Vidi [pripremu hosta](RUNBOOK.md) i [provjeru KVM-a](ANDROID.md).
 
 ```bash
 git clone https://github.com/boskomit/SuDTV1_M14.git && cd SuDTV1_M14
-git checkout impl/m0-m3-core            # ili tag v1.1.0
-scripts/install.sh host                 # sistemski paketi (traži sudo), build, testovi, demo mediji      (~10 min)
-scripts/install.sh android              # Android SDK/NDK/AVD/GStreamer SDK i APK                          (~40 min)
+scripts/install.sh --ubuntu all          # Ubuntu 24.04
+# scripts/install.sh --fedora all        # Fedora 45
 ```
-Opcije: `--yes` (bez pitanja), `--skip-apt`, `--full-media` (pun trajanja umesto kratkog demo seta), `--dry-run` (samo ispiše korake).
+Opcije: `--yes` (bez pitanja), `--skip-system-packages`, `--full-media` (puno trajanje umjesto kratkog demo seta), `--dry-run` (samo ispisuje korake).
 **Ne stavljaj projekat u putanju sa razmacima** ako gradiš ručno; `build_android.sh` to zaobilazi kopiranjem u `~/.m14-build`.
 
 ## 3. Pokretanje demonstracije
 
 ```bash
-scripts/run_demo.sh            # head-end + emulator + APK + UDP redirect + aplikacija; Ctrl+C gasi head-end
+scripts/run_demo.sh --ubuntu            # Ubuntu 24.04
+# scripts/run_demo.sh --fedora          # Fedora 45
 ```
 Šta se dešava: pokreće se `scripts/run_head_end.sh media` (jedna konfiguracija sa instancom/epohom, provera asseta, RTSP :8556, REST :8080),
 emulator `Television_1080p`, instalira se APK, dodaje se UDP redirekcija (`adb emu redir add udp:5000:5000` i `5001`), startuje aplikacija.
@@ -60,7 +60,7 @@ Umesto sintetičkih programa možeš da emituješ sopstvene klipove (npr. highli
 # 1. stavi video fajlove (.mp4/.mkv/.mov/...) u folder, npr. "../test streams" (samo glavni folder, bez podfoldera)
 # 2. uvoz: pravi 720p (High) i 360p (Low) u MPEG-TS, H.264/AAC, ključni kadar svake sekunde, indeks, sha256
 scripts/use_my_videos.sh "../test streams"
-# 3. pokretanje demoa nad tvojim videima
+# 3. zaustavi prethodni demo s Ctrl+C, pa pokreni demo nad svojim videima
 M14_MEDIA=media-user scripts/run_demo.sh
 ```
 
@@ -68,8 +68,8 @@ M14_MEDIA=media-user scripts/run_demo.sh
   `lineup.json` u folderu: `{"services":[{"name":"Sport","files":["a.mp4"]},{"name":"Priroda","files":["b.mp4","c.mp4"]}]}`.
 - Oba kvaliteta nastaju iz istog izvora, pa su im trajanja ista (NFR-15). Trajanje programa je ceo broj sekundi izvornog fajla.
 - Uvoz traje oko 1/4 trajanja materijala (kodiranje u oba kvaliteta). Izlaz je u `media-user/` (van gita, otprilike 1,4× veličine izvora).
-- Utisnuti tajmkod (tekst) je tačan za sve dužine. Barkod ima 14 bita (16384 kadra, oko 11 min), pa se kod dužih programa ponavlja;
-  za nezavisno merenje pozicije na dugim programima koristi tekstualni tajmkod.
+- Video se standardno priprema bez tajmkoda i barkoda. Za mjerenja koristi opciju
+  `--test-markers` u `media-tools/prepare_media.py`.
 - Izvorni fajl bez zvuka dobija tišinu da PID raspored ostane po ugovoru.
 
 ## 4. Upravljanje (FR-04.05)
@@ -82,18 +82,18 @@ M14_MEDIA=media-user scripts/run_demo.sh
 | u izboru: Left / Right | +30 s / −30 s; **Enter** potvrđuje, **Esc** otkazuje (sam izbor ne pomera reprodukciju) |
 | Q | izbor kvaliteta (High/Low); isti kvalitet = ništa |
 | Space | Go Live (samo u normalnom prikazu) |
-| G / L / I | vodič (EPG izabranog kanala) / lista kanala / info o kanalu |
+| G / L / I | trenutne emisije na svim kanalima / lista kanala / info o kanalu, kašnjenju i kvalitetu |
 | Left / Right (normalno) | jačina −/+ ; **M** mute |
 | Esc | zatvara dijalog/info |
 
-HUD gore desno: `LIVE` ili `-HH:MM:SS` (zakašnjenje), `Quality: High/Low`, jačina. Indikator kvaliteta se menja tek kad novi kvalitet *stvarno* krene.
+Tipka I prikazuje `LIVE` ili `-HH:MM:SS` (kašnjenje) i trenutni kvalitet. Jačina zvuka se kratko prikazuje nakon promjene.
 
 ## 5. Predlog scenarija za odbranu (≈ 8 min)
 
 1. Pokaži arhitekturu (dijagram gore / `handoff/ARCHITECTURE_AS_BUILT.md`) i tri protokola.
 2. `scripts/run_demo.sh` → aplikacija sama startuje prvi servis (FR-02.08), info traka 3 s.
-3. Up/Down, `2`+Enter, lista (L), vodič (G) — samo izabrani servis, ±24 h.
-4. Backspace, Left, Enter → rewind 60 s; pokaži `-00:01:0x` indikator; ponovo Backspace/Enter (relativno na *trenutnu* poziciju).
+3. Up/Down, `2`+Enter, lista (L), vodič (G) s trenutnim emisijama po kanalima.
+4. Backspace, Left, Enter → rewind 60 s; pritisni I za prikaz kašnjenja; ponovo Backspace/Enter (relativno na *trenutnu* poziciju).
 5. Q → Low u rewind-u (ostaje istorijska pozicija); Space → Go Live (zadržan kvalitet).
 6. Greška: u drugom terminalu `kill $(pgrep -x m14_streamd)` → poruka o gubitku medija za ≤5 s, Space/Up ostaju dostupni; pokreni head-end ponovo i pokaži oporavak.
 7. Dokazi: `evidence/results.csv`, `evidence/TC-I04-host/` (tajmkod), `evidence/latency-android/`, `evidence/TC-A09-android/`, `evidence/TC-A10-android/`.
@@ -105,7 +105,8 @@ ctest --test-dir build/native --output-on-failure        # 7 C++ testova (timeli
 ctest --test-dir build/streaming                         # indeks asseta
 (cd servers/metadata && .venv/bin/python -m pytest -q tests)   # REST ugovor
 # host end-to-end sa pravim serverima (drugi terminal: M14_META_PORT/… isto kao u scripts/run_head_end.sh):
-M14_RTSP_BASE=rtsp://127.0.0.1:8556 scripts/run_head_end.sh media   # sačekaj 45 s
+python3 media-tools/prepare_media.py --scale 0.25 --test-markers --out run/verification-media
+M14_RTSP_BASE=rtsp://127.0.0.1:8556 scripts/run_head_end.sh run/verification-media   # sačekaj 45 s
 build/native/host_player 127.0.0.1                       # zap, rewind, kvalitet, Go Live, null surface
 build/native/host_timecode run/broadcast.run.json 127.0.0.1   # pozicija vs nezavisni tajmkod (TC-I04)
 build/native/host_avsync 127.0.0.1                       # A/V sinhronizacija (TC-A10, NFR-14)

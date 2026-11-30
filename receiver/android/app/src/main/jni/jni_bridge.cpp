@@ -152,6 +152,7 @@ JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeSetVolume(JNIEnv*, jc
 JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeSetMuted(JNIEnv*, jclass, jlong h, jboolean m) { if (auto s = get(h)) s->rt->setMuted(m); }
 JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeSetFrameworkGain(JNIEnv*, jclass, jlong h, jfloat g) { if (auto s = get(h)) s->rt->setFrameworkGain(g); }
 JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeRetryMetadata(JNIEnv*, jclass, jlong h) { if (auto s = get(h)) s->rt->retryMetadata(); }
+JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeRequestGuide(JNIEnv*, jclass, jlong h) { if (auto s = get(h)) s->rt->requestGuide(); }
 JNIEXPORT void JNICALL Java_rs_m14_iptv_NativeBridge_nativeSetSurface(JNIEnv* env, jclass, jlong h, jobject surface) {
   auto s = get(h); if (!s) return;
   ANativeWindow* w = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;

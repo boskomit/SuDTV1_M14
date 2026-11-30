@@ -64,6 +64,7 @@ void SessionRuntime::setFrameworkGain(float g) { post([this, g] { rcv_->setFrame
 void SessionRuntime::setSurfaceAvailable(bool a) { post([this, a] { rcv_->setSurfaceAvailable(a); }); }
 void SessionRuntime::setWindowHandle(uintptr_t h) { pb_->setWindowHandle(h); }
 void SessionRuntime::retryMetadata() { post([this] { rcv_->retryMetadata(); }); }
+void SessionRuntime::requestGuide() { post([this] { rcv_->requestGuide(); }); }
 
 void SessionRuntime::onRendered(uint64_t g, int64_t c) { post([this, g, c] { rcv_->onRendered(g, c); }); }
 void SessionRuntime::onSample(uint64_t g, int64_t c) { post([this, g, c] { rcv_->onSample(g, c); }); }

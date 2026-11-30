@@ -101,6 +101,7 @@ void Receiver::selectQuality(Quality q) { trace("command", ctl_->snapshot().gene
 void Receiver::goLive() { trace("command", ctl_->snapshot().generation, "kind=golive"); ctl_->goLive(); publish(true); }
 void Receiver::setSurfaceAvailable(bool a) { ctl_->setSurfaceAvailable(a); publish(true); }
 void Receiver::retryMetadata() { repo_->retry(); }
+void Receiver::requestGuide() { repo_->requestGuide(); }
 
 void Receiver::sampleClock() {
   if (clockToken_) net_.cancel(clockToken_);

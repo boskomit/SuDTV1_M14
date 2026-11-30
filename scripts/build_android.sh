@@ -6,8 +6,14 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 B="${M14_BUILD_DIR:-$HOME/.m14-build}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 # TR-02: JDK 17 (Temurin tarball extracted to ~/jdk17; set M14_JAVA_HOME to override)
-J17="${M14_JAVA_HOME:-$(ls -d "$HOME"/jdk17/jdk-17* 2>/dev/null | head -1)}"
-[ -n "$J17" ] && export JAVA_HOME="$J17" && export PATH="$J17/bin:$PATH"
+bundled_jdks=("$HOME"/jdk17/jdk-17*)
+J17="${M14_JAVA_HOME:-${bundled_jdks[0]}}"
+if [ -x "$J17/bin/java" ]; then
+  export JAVA_HOME="$J17" PATH="$J17/bin:$PATH"
+elif [ -n "${M14_JAVA_HOME:-}" ]; then
+  echo "No JDK at $M14_JAVA_HOME." >&2
+  exit 1
+fi
 java -version 2>&1 | head -1
 export GSTREAMER_ROOT_ANDROID="${GSTREAMER_ROOT_ANDROID:-$HOME/Android/gstreamer-sdk}"
 mkdir -p "$B"
@@ -20,7 +26,7 @@ rsync -a "$SRC/third_party/sqlite/sqlite3.c" "$SRC/third_party/sqlite/sqlite3.h"
 rsync -a "$SRC/third_party/nlohmann/json.hpp" "$B/third_party/nlohmann/"
 rsync -a --delete --exclude build --exclude jniLibs --exclude obj --exclude gst-android-build --exclude .gradle --exclude .cxx --exclude local.properties "$SRC/receiver/" "$B/receiver/"
 cd "$B/receiver/android/app/src/main"
-NDK="$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)"
+NDK="$ANDROID_HOME/ndk/27.1.12297006"
 "$NDK/ndk-build" -j8 NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/Android.mk NDK_APPLICATION_MK=jni/Application.mk \
   NDK_LIBS_OUT=./jniLibs NDK_OUT=./obj GSTREAMER_ROOT_ANDROID="$GSTREAMER_ROOT_ANDROID" M14_DEPS_DIR="$M14_DEPS_DIR" | tail -5
 cd "$B/receiver/android"

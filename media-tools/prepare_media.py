@@ -48,20 +48,20 @@ def barcode_filters(width, height, prog_idx):
     return ",".join(f)
 
 
-def generate(cfg, prog, qname, q, out, dur, prog_idx):
+def generate(cfg, prog, qname, q, out, dur, prog_idx, mark_video):
     ts = cfg["mpegts"]
     # Visible timecode of local asset time; audio = tone with a 100 ms beep at each second start.
     text = f"{prog['assetId']} {qname} %{{pts\\:hms}}"
-    tc = (f"drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20,"
-          + barcode_filters(q['width'], q['height'], prog_idx))
+    tc = (f",drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20,"
+          + barcode_filters(q['width'], q['height'], prog_idx)) if mark_video else ""
     if prog.get("source"):
         # IMPORT mode: the programme comes from a user supplied file. Both qualities are derived from the same
-        # master (identical content and duration, NFR-15), re-encoded to the contract profile, with the timecode and
-        # barcode oracle burned in. A source without audio gets silence so the PID layout stays the contract one.
+        # master (identical content and duration, NFR-15), re-encoded to the contract profile.
+        # A source without audio gets silence so the PID layout stays the contract one.
         w, h = q['width'], q['height']
         inputs = ["-i", prog["source"]]
         vf = (f"[0:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
-              f"setsar=1,fps={FPS},setpts=PTS-STARTPTS,{tc}[v]")
+              f"setsar=1,fps={FPS},setpts=PTS-STARTPTS{tc}[v]")
         if prog["hasAudio"]:
             af = "[0:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a]"
         else:
@@ -70,7 +70,7 @@ def generate(cfg, prog, qname, q, out, dur, prog_idx):
         src_args = inputs + ["-filter_complex", f"{vf};{af}", "-map", "[v]", "-map", "[a]"]
         preset = ["-preset", "veryfast"]
     else:
-        vf = (f"testsrc2=size={q['width']}x{q['height']}:rate={FPS},{tc}")
+        vf = f"testsrc2=size={q['width']}x{q['height']}:rate={FPS}{tc}"
         af = (f"sine=frequency={prog['tone']}:sample_rate=48000,"
               f"volume='if(lt(mod(t,1),0.1),1,0.2)':eval=frame")
         src_args = ["-f", "lavfi", "-i", vf, "-f", "lavfi", "-i", af]
@@ -186,6 +186,7 @@ def main():
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--source", help="IMPORT mode: folder with the user's video files")
     ap.add_argument("--lineup", help="IMPORT mode: lineup.json (default: DIR/lineup.json if present)")
+    ap.add_argument("--test-markers", action="store_true", help="burn verification markers into the video")
     ap.add_argument("--jobs", type=int, default=4, help="parallel encodes")
     a = ap.parse_args()
     cfg = json.loads(Path(a.config).read_text())
@@ -206,7 +207,7 @@ def main():
     def work(j):
         svc, prog, qn, q, dur, pi = j
         print(f"encoding {prog['assetId']}_{qn} ({dur} s) ...", flush=True)
-        p = generate(cfg, prog, qn, q, out, dur, pi)
+        p = generate(cfg, prog, qn, q, out, dur, pi, a.test_markers)
         errs, kf, d = verify(p, q, dur, cfg)
         idx = {"assetHash": sha256(p), "assetId": prog["assetId"], "quality": qn,
                "durationUs": round(d * 1e6), "entries": kf}

@@ -18,6 +18,7 @@ class ServiceRepository {
   // Startup: load last valid snapshots (stale if older than policy), then trigger catalogue retrieval.
   void start();
   void setSelectedService(const std::string& serviceId);  // triggers EPG retrieval when missing/stale
+  void requestGuide();
   void retry();                                             // manual retry after failure (FR-08.05)
   void tick();                                              // 24 h / 6 h timers (monotonic)
   void onResponse(const MetaResponse& r);                   // completion from the platform
@@ -32,6 +33,7 @@ class ServiceRepository {
   struct Meta { int64_t okMonoUs = 0; int64_t okUtcMs = 0; bool loadedFromCache = false; };
   void fetchCatalogue();
   void fetchEpg(const std::string& serviceId);
+  void ensureEpg(const std::string& serviceId);
   bool isStale(const Meta& m, int64_t maxAgeUs) const;
   void publishStatus();
 

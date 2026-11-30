@@ -60,19 +60,33 @@ void ServiceRepository::fetchEpg(const std::string& id) {
   if (auto it = epgTokens_.find(id); it != epgTokens_.end()) net_.cancel(it->second);
   const uint64_t t = nextToken_++;
   epgTokens_[id] = t;
-  lastEpgAttemptMono_ = clock_.nowUs();
+  if (id == selected_) lastEpgAttemptMono_ = clock_.nowUs();
   net_.fetch({t, MetaKind::Epg, id, kDeadlineMs});
 }
 
 void ServiceRepository::setSelectedService(const std::string& id) {
   selected_ = id;
   if (id.empty()) return;
+  if (epgTokens_.count(id)) lastEpgAttemptMono_ = clock_.nowUs();
+  ensureEpg(id);
+}
+
+void ServiceRepository::requestGuide() {
+  if (!catalogue_) return;
+  for (const auto& service : catalogue_->services) ensureEpg(service.id);
+}
+
+void ServiceRepository::ensureEpg(const std::string& id) {
   if (epgs_.find(id) == epgs_.end()) {  // try the persisted copy first
     if (auto blob = cache_.loadEpg(id)) {
-      if (auto e = parseEpg(id, blob->json)) { epgs_[id] = *e; epgMeta_[id] = {0, blob->retrievedUtcMs, true}; sink_.onEpg(*e, epgStale(id)); }
+      if (auto e = parseEpg(id, blob->json); e && (!catalogue_ || e->instance == catalogue_->instance)) {
+        epgs_[id] = *e;
+        epgMeta_[id] = {0, blob->retrievedUtcMs, true};
+        sink_.onEpg(*e, epgStale(id));
+      }
     }
   }
-  if (epgStale(id)) fetchEpg(id);  // missing or stale on selection; valid cached data is reused
+  if (!epgTokens_.count(id) && epgStale(id)) fetchEpg(id);
 }
 
 void ServiceRepository::retry() { fetchCatalogue(); if (!selected_.empty()) fetchEpg(selected_); }
@@ -101,6 +115,13 @@ void ServiceRepository::onResponse(const MetaResponse& r) {
   if (isCat) {
     auto c = parseCatalogue(r.body, &why);
     if (!c) { lastError_ = "catalogue invalid: " + why; sink_.onTrace(lastError_); publishStatus(); return; }
+    const bool newInstance = catalogue_ && catalogue_->instance != c->instance;
+    if (newInstance) {
+      for (const auto& entry : epgTokens_) net_.cancel(entry.second);
+      epgTokens_.clear();
+      epgs_.clear();
+      epgMeta_.clear();
+    }
     // Only a valid complete response may add/update/remove services (FR-01.04).
     if (!cache_.storeCatalogue({r.body, clock_.utcMs()})) sink_.onTrace("cache: catalogue store failed");
     std::vector<std::string> keep; for (auto& s : c->services) keep.push_back(s.id);
@@ -112,6 +133,7 @@ void ServiceRepository::onResponse(const MetaResponse& r) {
     lastError_.clear();
     sink_.onCatalogue(*catalogue_, status());
     if (!selected_.empty() && std::find(keep.begin(), keep.end(), selected_) == keep.end()) selected_.clear();
+    if (newInstance && !selected_.empty()) ensureEpg(selected_);
   } else {
     auto e = parseEpg(r.serviceId, r.body, &why);
     if (!e) { lastError_ = "epg invalid: " + why; sink_.onTrace(lastError_); publishStatus(); return; }

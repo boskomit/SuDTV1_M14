@@ -19,6 +19,7 @@
         <activity
             android:name=".LiveActivity"
             android:exported="true"
+            android:enableOnBackInvokedCallback="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize">
             <intent-filter>

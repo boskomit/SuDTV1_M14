@@ -81,6 +81,13 @@ int main() {
   CHECK(rcv.repository().epg("a") && !rcv.repository().epgStale("a"));
   rcv.tune("a");
   CHECK(net.count(MetaKind::Epg) == 1);
+  // The live guide complements the selected service's cached schedule without duplicating pending requests.
+  rcv.requestGuide();
+  CHECK(net.count(MetaKind::Epg) == 2 && net.last(MetaKind::Epg).serviceId == "b");
+  rcv.requestGuide();
+  CHECK(net.count(MetaKind::Epg) == 2);
+  rcv.onMetadataResponse(ok(net.last(MetaKind::Epg), epg()));
+  CHECK(rcv.repository().epg("a") && rcv.repository().epg("b"));
   // incomplete / invalid / instance-mismatched responses never replace valid data or removals
   rcv.retryMetadata();
   rcv.onMetadataResponse(ok(net.last(MetaKind::Catalogue), cat({{"a", 1}}, false)));
