@@ -2,8 +2,13 @@
 """Generate synthetic aligned High/Low SPTS assets, random-access index and
 manifest (TR-17, TR-18). Stdlib only; needs ffmpeg/ffprobe. Output is kept out
 of Git (media/). Usage: prepare_media.py [--config C] [--out DIR] [--scale F]
---scale shortens all programme durations (smoke runs) but never below 4 s."""
-import argparse, hashlib, json, subprocess, sys
+--scale shortens all programme durations (smoke runs) but never below 4 s.
+IMPORT mode: prepare_media.py --source DIR [--lineup FILE] imports the user's own videos (every video file in DIR)
+instead of generating synthetic ones. Optional lineup.json in DIR assigns files to services:
+  {"services": [{"name": "Sport", "files": ["a.mp4", "b.mp4"]}, {"name": "Nature", "files": ["c.mp4"]}]}
+Without it the files are dealt out alternately to the two services of config/broadcast.json."""
+import argparse, hashlib, json, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FPS = 25
@@ -47,14 +52,32 @@ def generate(cfg, prog, qname, q, out, dur, prog_idx):
     ts = cfg["mpegts"]
     # Visible timecode of local asset time; audio = tone with a 100 ms beep at each second start.
     text = f"{prog['assetId']} {qname} %{{pts\\:hms}}"
-    vf = (f"testsrc2=size={q['width']}x{q['height']}:rate={FPS},"
-          f"drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20,"
+    tc = (f"drawtext=text='{text}':fontsize={q['height']//12}:fontcolor=white:box=1:boxcolor=black@0.6:x=20:y=20,"
           + barcode_filters(q['width'], q['height'], prog_idx))
-    af = (f"sine=frequency={prog['tone']}:sample_rate=48000,"
-          f"volume='if(lt(mod(t,1),0.1),1,0.2)':eval=frame")
+    if prog.get("source"):
+        # IMPORT mode: the programme comes from a user supplied file. Both qualities are derived from the same
+        # master (identical content and duration, NFR-15), re-encoded to the contract profile, with the timecode and
+        # barcode oracle burned in. A source without audio gets silence so the PID layout stays the contract one.
+        w, h = q['width'], q['height']
+        inputs = ["-i", prog["source"]]
+        vf = (f"[0:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
+              f"setsar=1,fps={FPS},setpts=PTS-STARTPTS,{tc}[v]")
+        if prog["hasAudio"]:
+            af = "[0:a:0]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a]"
+        else:
+            inputs += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+            af = "[1:a]anull[a]"
+        src_args = inputs + ["-filter_complex", f"{vf};{af}", "-map", "[v]", "-map", "[a]"]
+        preset = ["-preset", "veryfast"]
+    else:
+        vf = (f"testsrc2=size={q['width']}x{q['height']}:rate={FPS},{tc}")
+        af = (f"sine=frequency={prog['tone']}:sample_rate=48000,"
+              f"volume='if(lt(mod(t,1),0.1),1,0.2)':eval=frame")
+        src_args = ["-f", "lavfi", "-i", vf, "-f", "lavfi", "-i", af]
+        preset = []
     dst = out / f"{prog['assetId']}_{qname}.ts"
-    run(["ffmpeg", "-hide_banner", "-y", "-f", "lavfi", "-i", vf, "-f", "lavfi", "-i", af,
-         "-t", str(dur), "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p",
+    run(["ffmpeg", "-hide_banner", "-y", "-nostdin"] + src_args + preset +
+        ["-t", str(dur), "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p",
          "-b:v", f"{q['videoKbps']}k", "-maxrate", f"{q['videoKbps']}k", "-bufsize", f"{q['videoKbps']*2}k",
          "-g", str(GOP), "-keyint_min", str(GOP), "-sc_threshold", "0",
          "-x264-params", f"repeat-headers=1:open-gop=0:keyint={GOP}:min-keyint={GOP}",
@@ -111,31 +134,90 @@ def verify(path, q, expected_dur, cfg):
     return errs, kf, dur
 
 
+VIDEO_EXT = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v", ".ts", ".mpg", ".mpeg"}
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:24] or "prog"
+
+
+def import_lineup(cfg, src, lineup_path):
+    """Replace the synthetic programmes of cfg by the user's files (duration = whole seconds of the source)."""
+    src = Path(src)
+    files = sorted(f for f in src.iterdir() if f.is_file() and f.suffix.lower() in VIDEO_EXT)
+    lp = Path(lineup_path) if lineup_path else src / "lineup.json"
+    if lp.exists():
+        plan = json.loads(lp.read_text())["services"]
+        groups = [[src / n for n in g["files"]] for g in plan]
+        names = [g.get("name") for g in plan]
+    else:
+        n = len(cfg["services"])
+        groups = [files[i::n] for i in range(n)]
+        names = [None] * n
+    if not any(groups):
+        sys.exit(f"no video files found in {src}")
+    services = []
+    for gi, grp in enumerate(groups):
+        base = cfg["services"][gi] if gi < len(cfg["services"]) else {"id": f"svc-{gi + 1}", "number": gi + 1, "name": f"M14 {gi + 1}"}
+        svc = {"id": base["id"], "number": base["number"], "name": names[gi] or base["name"], "programmes": []}
+        for pi, f in enumerate(grp):
+            if not f.exists():
+                sys.exit(f"lineup file missing: {f}")
+            j = probe(f)
+            v = [s for s in j["streams"] if s["codec_type"] == "video"]
+            if not v:
+                sys.exit(f"{f.name}: no video stream")
+            has_audio = any(s["codec_type"] == "audio" for s in j["streams"])
+            dur = int(float(j["format"]["duration"]))  # whole seconds, so both variants end together
+            if dur < 4:
+                sys.exit(f"{f.name}: shorter than 4 s")
+            title = re.sub(r"\s+", " ", f.stem.split("\uff5c")[0].split("|")[0]).strip()[:60]
+            svc["programmes"].append({"assetId": f"{slug(base['id'])}-{pi + 1}-{slug(f.stem)[:12]}", "title": title,
+                                      "durationSec": dur, "source": str(f.resolve()), "hasAudio": has_audio})
+        if svc["programmes"]:
+            services.append(svc)
+    cfg["services"] = services
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config/broadcast.json")
     ap.add_argument("--out", default="media")
     ap.add_argument("--scale", type=float, default=1.0)
+    ap.add_argument("--source", help="IMPORT mode: folder with the user's video files")
+    ap.add_argument("--lineup", help="IMPORT mode: lineup.json (default: DIR/lineup.json if present)")
+    ap.add_argument("--jobs", type=int, default=4, help="parallel encodes")
     a = ap.parse_args()
     cfg = json.loads(Path(a.config).read_text())
+    if a.source:
+        import_lineup(cfg, a.source, a.lineup)
+        a.scale = 1.0
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     manifest = {"schemaVersion": 1, "assets": []}
     failed = False
+    jobs = []
     for svc in cfg["services"]:
         for pi, prog in enumerate(svc["programmes"]):
-            dur = max(4, round(prog["durationSec"] * a.scale))
+            dur = prog["durationSec"] if a.source else max(4, round(prog["durationSec"] * a.scale))
             prog["durationSec"] = dur
             for qn, q in cfg["variants"].items():
-                p = generate(cfg, prog, qn, q, out, dur, pi)
-                errs, kf, d = verify(p, q, dur, cfg)
-                idx = {"assetHash": sha256(p), "assetId": prog["assetId"], "quality": qn,
-                       "durationUs": round(d * 1e6), "entries": kf}
-                (out / f"{prog['assetId']}_{qn}.index.json").write_text(json.dumps(idx))
-                manifest["assets"].append({"service": svc["id"], "assetId": prog["assetId"], "quality": qn,
-                                           "file": p.name, "sha256": idx["assetHash"], "durationSec": dur,
-                                           "keyframes": len(kf), "errors": errs})
-                print(("FAIL " if errs else "ok   ") + p.name, errs or "")
-                failed |= bool(errs)
+                jobs.append((svc, prog, qn, q, dur, pi))
+
+    def work(j):
+        svc, prog, qn, q, dur, pi = j
+        print(f"encoding {prog['assetId']}_{qn} ({dur} s) ...", flush=True)
+        p = generate(cfg, prog, qn, q, out, dur, pi)
+        errs, kf, d = verify(p, q, dur, cfg)
+        idx = {"assetHash": sha256(p), "assetId": prog["assetId"], "quality": qn,
+               "durationUs": round(d * 1e6), "entries": kf}
+        (out / f"{prog['assetId']}_{qn}.index.json").write_text(json.dumps(idx))
+        print(("FAIL " if errs else "ok   ") + p.name, errs or "", flush=True)
+        return {"service": svc["id"], "assetId": prog["assetId"], "quality": qn, "file": p.name,
+                "sha256": idx["assetHash"], "durationSec": dur, "keyframes": len(kf), "errors": errs}
+
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+        manifest["assets"] = list(ex.map(work, jobs))
+    failed = any(m["errors"] for m in manifest["assets"])
     # cross-variant alignment (NFR-15): durations must agree within 100 ms
     by = {}
     for m in manifest["assets"]:

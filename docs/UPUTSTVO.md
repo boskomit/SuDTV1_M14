@@ -52,6 +52,26 @@ emulator `Television_1080p`, instalira se APK, dodaje se UDP redirekcija (`adb e
 
 Samo serveri (bez Androida): `scripts/run_head_end.sh media`, pa npr. `curl localhost:8080/v1/services`, `curl localhost:8080/v1/clock`.
 
+## 3a. Sopstveni videi (uvoz iz foldera)
+
+Umesto sintetičkih programa možeš da emituješ sopstvene klipove (npr. highlights utakmice).
+
+```bash
+# 1. stavi video fajlove (.mp4/.mkv/.mov/...) u folder, npr. "../test streams" (samo glavni folder, bez podfoldera)
+# 2. uvoz: pravi 720p (High) i 360p (Low) u MPEG-TS, H.264/AAC, ključni kadar svake sekunde, indeks, sha256
+scripts/use_my_videos.sh "../test streams"
+# 3. pokretanje demoa nad tvojim videima
+M14_MEDIA=media-user scripts/run_demo.sh
+```
+
+- Raspored po kanalima: fajlovi (po abecedi) se naizmenično dele na dva kanala. Za svoj raspored napravi
+  `lineup.json` u folderu: `{"services":[{"name":"Sport","files":["a.mp4"]},{"name":"Priroda","files":["b.mp4","c.mp4"]}]}`.
+- Oba kvaliteta nastaju iz istog izvora, pa su im trajanja ista (NFR-15). Trajanje programa je ceo broj sekundi izvornog fajla.
+- Uvoz traje oko 1/4 trajanja materijala (kodiranje u oba kvaliteta). Izlaz je u `media-user/` (van gita, otprilike 1,4× veličine izvora).
+- Utisnuti tajmkod (tekst) je tačan za sve dužine. Barkod ima 14 bita (16384 kadra, oko 11 min), pa se kod dužih programa ponavlja;
+  za nezavisno merenje pozicije na dugim programima koristi tekstualni tajmkod.
+- Izvorni fajl bez zvuka dobija tišinu da PID raspored ostane po ugovoru.
+
 ## 4. Upravljanje (FR-04.05)
 
 | Taster | Radnja |

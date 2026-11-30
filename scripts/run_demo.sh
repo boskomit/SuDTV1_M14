@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the complete demonstration: head-end (streaming + REST), Android TV emulator, APK, UDP redirect, app.
-# Usage: scripts/run_demo.sh [--no-emulator]      Stop with Ctrl+C (the head-end is stopped; close the emulator window yourself).
+# Usage: [M14_MEDIA=media-user] scripts/run_demo.sh [--no-emulator]      Stop with Ctrl+C (the head-end is stopped; close the emulator window yourself).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -9,7 +9,7 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 # keep the machine awake: a host suspend breaks the playback timeline and the emulator (observed during verification)
 INHIBIT=""; command -v systemd-inhibit >/dev/null && INHIBIT="systemd-inhibit --what=sleep:idle --who=m14-demo --why=demonstration"
 echo "== head-end (REST :8080, anchors/clock :8081 loopback, RTSP :8556) — log: run/headend.log"
-$INHIBIT scripts/run_head_end.sh media > run/headend.log 2>&1 &
+$INHIBIT scripts/run_head_end.sh "${M14_MEDIA:-media}" > run/headend.log 2>&1 &
 HE=$!; trap 'kill $HE 2>/dev/null' EXIT
 for i in $(seq 1 60); do curl -sf localhost:8080/v1/clock >/dev/null 2>&1 && break; sleep 1; done
 curl -sf localhost:8080/v1/clock >/dev/null || { echo "head-end did not start, see run/headend.log"; exit 1; }
