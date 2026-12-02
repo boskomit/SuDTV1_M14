@@ -1,15 +1,18 @@
 # Non-Functional Requirements — Approved Baseline 0.3.0
 
-Status: **Approved — 2026-11-28**. Based on approved US/HLR/FR baseline with OQ-45 and OQ-52 clarifications. Numerical thresholds and test sample sizes are team-approved engineering targets for the student demonstration, not measured results, instructor mandates or production SLAs. Existing approved refresh/coverage and protocol constraints are restated for verification. No TR/design implementation decisions are made here.
+**Baseline approved:** 28 November 2026. **Editorial revision:** 2 December 2026.
+
+These requirements define the measurable quality targets for the M14 demonstration, including OQ-45 and OQ-52. The thresholds and sample sizes are team-approved engineering targets, not measured results, instructor mandates or production SLAs.
 
 ## Reference conditions and measurement conventions
 
-- One Android TV receiver, both project servers reachable on a controlled local IP network (physical or virtual), valid prepared SPTS in High and Low, cyclic scheduled playlist, and documented runtime/host configuration. No deliberate network impairment or competing heavy workload in normal performance tests. Exact hardware, image, media encoding and tools are deferred to TR; record them before testing. Fault tests intentionally depart from these conditions.
-- Use at least two services and content with identifiable timeline markers, independently verified metadata and synchronized A/V cues. Include programme/cycle boundaries and both qualities. This is an approved verification fixture, not an extra user feature.
-- Operation latency starts at the relevant valid user action and ends at actual first presentation of the requested content, not request acknowledgement. A superseded or invalid command is not a successful eligible operation. For each latency sample set, attempt 20 eligible operations; any failed non-superseded attempt counts against the 18/20 target and is also a functional failure under normal reference conditions. Do not discard failures or retry to improve the sample. Use both modes where applicable.
-- Time position accuracy is measured on the common service broadcast timeline with independent content identification, not raw PCR, RTP arrival time, or the same unverified receiver estimate. Effective rewind target includes the approved earliest-available clamp. For rewind-mode quality switching, the reference is the presented position at selection. Live-mode quality switching preserves live mode and is evaluated against NFR-13.
-- Stable playback excludes explicitly initiated transitions and fault injection, not unexplained stalls. All thresholds apply to the reference environment only. No results have been measured.
-- Requirements retain stable NFR IDs, parent HLR references and FR traceability (not a Related Requirements field). Acceptance criteria are verification conditions, not illustrative examples or full test cases.
+- **Environment:** One Android TV receiver, both servers on a controlled physical or virtual local IP network, prepared High/Low SPTS and a cyclic schedule. Record hardware, runtime/host configuration, image, encoding and tools. Normal tests exclude deliberate network impairment and competing heavy workloads; fault tests depart from these conditions.
+- **Test content:** At least two services, both qualities, identifiable timeline markers, independently verified metadata, synchronized A/V cues and programme/cycle boundaries. These are verification fixtures, not new features.
+- **Playback operation latency:** Measure valid user action to actual first presentation, not acknowledgement. Attempt 20 eligible operations per sample set; failed non-superseded attempts count against the applicable 18/20 target and are functional failures under normal reference conditions. Exclude invalid/superseded commands from successful operations; do not discard failures or retry to improve results. Test both modes where applicable.
+- **Position:** Use independent content identification on the common service timeline, not raw PCR, RTP arrival or unverified receiver estimates. Apply the earliest-available rewind clamp. For rewind-mode quality changes, use the position presented at selection; live-mode changes retain live mode and follow NFR-13.
+- **Stability:** Exclude only explicit transitions and fault injection, not unexplained stalls.
+
+All thresholds apply to the reference environment. Detailed procedures belong to the Test Specification; no results are asserted here.
 
 ## Performance and responsiveness
 

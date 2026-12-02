@@ -1,16 +1,28 @@
 # Technical Requirements — Approved Baseline 0.4.0
 
-Status: **Approved — 2026-11-28**. Parent: approved baseline 0.3.0 (7 US, 11 HLR, 75 FR, 33 NFR). Mandatory new instructor constraint: project-owned receiver middleware in C++. Android TV + TIF and hybrid RTSP/server-side seeking remain mandatory. Other selections are delegated engineering decisions, subject to feasibility verification. No implementation or PoC has been executed. This document defines technical obligations and interface contracts; full component diagrams, class contracts and test cases remain separate Design and Test Specifications.
+**Baseline approved:** 28 November 2026. **Editorial revision:** 2 December 2026.
 
-## Architecture basis and selected profile
+The technical requirements define the architecture, selected technologies and interfaces of the M14 managed IPTV receiver and its supporting head-end. They refine the approved functional and non-functional requirements without changing their scope or acceptance criteria.
 
-Course Lectures 5–7 define application/middleware/platform/HAL separation, producer-consumer buffering, platform glue and TIF service activation; Lecture 7 Figure 2 places IPTV TV Input and IPTV client in DTV middleware, with TV Input Manager and TV Provider. Lecture 4 separates RTP media, RTSP control and REST metadata. Lecture 3 defines TS/PAT/PMT and media timing. The concrete GStreamer, C++17, Kotlin/JNI, FastAPI, SQLite and RTSP resource-URI profile below are project engineering choices, not technologies prescribed by lectures. Comedia/Nexus/Tuner SDK examples are not imported into managed IPTV.
+## Architecture and technology profile
 
-Primary stack: C++17 native receiver core and C++ head-end streaming process; Kotlin Android/TIF glue and UI (Android Views/XML); GStreamer native media platform; RTSP 1.0 TCP control, RTP/RTCP UDP unicast MP2T; Python FastAPI metadata server (primary) or C++17 metadata server (conditional alternative); libavformat for indexed source reads and FFmpeg/ffprobe preparation; libcurl/nlohmann/json/SQLite native adapters; CMake/CTest, Android Gradle/NDK. Exact compatible versions locked at feasibility gate. Project-owned Kotlin Live TV application using TvView and registered TvInputService is selected from the outset.
+The design follows the layered architecture, platform glue, producer–consumer model and TV Input Framework described in Lectures 5–7. Lecture 4 provides the basis for separating media delivery (RTP), playback control (RTSP) and metadata delivery (REST). Lecture 3 establishes the MPEG-TS, PAT/PMT and media timing concepts.
 
-Important implementation profile: each confirmed seek creates a new RTSP presentation resource identified by the target on the common broadcast timeline. This avoids requiring a generic RTSP library to implement arbitrary seekable-live Range across a cyclic playlist. RTSP remains the control protocol; actual server-side seeking is mandatory. The resource URI profile is project-specific and must be documented for replaceability. PCR is useful for clock/TS validation; PTS and verified random access index are the primary seek and presentation mapping references. No PCR-only assumption.
+| Area | Selected technology |
+|---|---|
+| Receiver application | Kotlin, Android Views/XML, Android TV TIF |
+| Portable DTV middleware | C++17, connected to Android through JNI |
+| Media processing | GStreamer |
+| Streaming head-end | C++17, GStreamer RTSP server, libavformat |
+| Media preparation | FFmpeg / ffprobe |
+| Distribution | RTSP 1.0 over TCP; MPEG-TS over RTP/RTCP UDP unicast |
+| Metadata server | Python/FastAPI; conditional C++17 alternative |
+| Native metadata and storage | libcurl, nlohmann/json, SQLite |
+| Build and verification | CMake/CTest, Android Gradle/NDK |
 
-## Requirements
+The server provides live and historical content from a common broadcast timeline. A playback transition opens a new RTSP presentation for the selected service, quality and position. Seeking is performed on the server using verified random-access points. REST provides metadata and read-only timing information, not playback control. PTS and the random-access index support position mapping; PCR supports transport timing validation.
+
+The selected technologies are project engineering decisions, rather than technologies prescribed by the lectures. Project-owned C++ middleware, Android TV/TIF and RTSP with server-side seeking are mandatory. The original, approved implementation contracts and feasibility conditions are preserved by the same TR identifiers in [Technical Baseline Reference](technical-baseline-reference.md). They remain normative; this document provides the readable architectural view. No verification result is claimed.
 
 ## Environment and architecture
 
@@ -20,7 +32,7 @@ Important implementation profile: each confirmed seek creates a new RTSP present
 
 **Requirement Statement**
 
-Implement the receiver's service model, metadata cache policy, playback state machine, command arbitration, timeline arithmetic and PAT/PMT parser in portable C++17. Kotlin shall contain UI, TIF and Android integration only. Python is confined to the server-side metadata service and preparation tooling. Use CMake for native targets and CTest for host tests.
+The portable C++17 middleware owns service and metadata policy, playback control, timeline management and PAT/PMT parsing. Kotlin handles the UI and Android/TIF integration only; Python is confined to server-side metadata and preparation tools. The same native core supports host tests and Android.
 
 **Acceptance Criteria**
 
@@ -32,7 +44,7 @@ A host build exercises the core without Android, JNI or GStreamer headers; Andro
 
 **Requirement Statement**
 
-Use Linux Ubuntu 24.04 LTS for head-end and native host development; Android Studio/Gradle, JDK 17, Android NDK with CMake for receiver. Initial runtime candidate is an Android TV API 28 x86_64 AVD with hardware acceleration; select an available TIF-capable image by the feasibility gate, not by API number alone. Pin exact compatible SDK/NDK/AGP/GStreamer versions and ABI in a checked-in environment manifest. Use emulator host alias 10.0.2.2 for host servers, configurable LAN IP on devices; verify UDP reachability rather than assume emulator NAT permits it.
+Use Ubuntu 24.04 LTS for reference development and a verified TIF-capable Android TV runtime. API 28 x86_64 is the initial candidate, not a fixed requirement. Document exact toolchain, dependencies, ABI and network configuration; verify UDP reachability.
 
 **Acceptance Criteria**
 
@@ -44,7 +56,7 @@ Record actual image fingerprint, feature declarations, packages, ABI, network ro
 
 **Requirement Statement**
 
-Use application (Live TV UI), application layer/DTV middleware (TIF adapter + native IPTV core), platform glue (network, storage, GStreamer, Android surface adapters), platform/PAL/OS (Android/Linux and media libraries), underlying HAL/drivers. Define C++ ports IPlayback, IMetadataClient, ICache, IClock, IEventSink with standard value types; no JNI/GStreamer types cross into the portable core. TIF is the Android service boundary, not the decoder; no broadcast tuner SDK or custom HAL is required.
+Separate the Live TV application, DTV middleware, middleware-defined platform glue, platform/PAL/OS and HAL/drivers. Platform-independent interfaces isolate the portable core from Android and GStreamer types. TIF is the service integration boundary, not the decoder. No custom HAL or broadcast tuner SDK is required.
 
 **Acceptance Criteria**
 
@@ -56,7 +68,7 @@ Dependency review and host tests demonstrate platform independence; media, metad
 
 **Requirement Statement**
 
-Use receiver/android, receiver/native/{core,platform,tests}, servers/streaming, servers/metadata, media-tools, config, tests, scripts, specification. Use Gradle wrapper and pinned dependency manifests, CMake targets for host and Android, Python virtual environment with pinned requirements for the primary metadata server, or a pinned CMake dependency manifest for its C++ alternative. Keep generated media, binaries, secrets and local SDK paths out of Git; include licensed reproducible synthetic media generation scripts and hashes.
+Separate receiver, server, media preparation, configuration, test and specification assets in the repository. Pin dependencies and provide reproducible native, Android and server builds, together with licensed synthetic-media generation and hashes. Keep generated assets, binaries, secrets and machine-specific paths out of Git.
 
 **Acceptance Criteria**
 
@@ -68,7 +80,7 @@ Clean checkout builds host tests, server and APK using documented commands; exac
 
 **Requirement Statement**
 
-Before full implementation, verify project-owned Kotlin Live TV activity using Android Views/XML and TvView, registered TvInputService, channel publication, MP2T playback, native surface, keyboard routing, selected-service EPG and all M14 controls. No system Live TV app adaptation is required. Never bypass TIF or replace media with HLS or elementary RTP. Confirm actual first-render and timestamp observability in the same spike.
+Verify feasibility of the project-owned Kotlin Live TV application through TIF: input registration, channel publication, MPEG-TS/RTP playback, native video surface, timing observability, keyboard controls, selected-service EPG and M14 operations. Do not bypass TIF or substitute HLS or elementary-stream RTP for the required media delivery.
 
 **Acceptance Criteria**
 
@@ -82,7 +94,7 @@ Save ADB/logcat, packet capture and frame/time evidence. If no candidate satisfi
 
 **Requirement Statement**
 
-Declare an exported TvInputService protected by android.permission.BIND_TV_INPUT, with android.media.tv.TvInputService action and android.media.tv.input metadata XML plus setup activity. Declare INTERNET and appropriate TV features/permissions for the chosen image; request only allowed permissions. Discover input using TvInputManager and verify actual provider access and channel visibility.
+Register the IPTV input as a TvInputService with the required binding permission, input metadata and setup activity. Verify discovery, channel visibility and TV Provider access using ordinary application permissions.
 
 **Acceptance Criteria**
 
@@ -94,7 +106,7 @@ Installed APK exposes its own input; setup and channel publication succeed under
 
 **Requirement Statement**
 
-Implement Kotlin Session callbacks onTune, onSetSurface, onSetStreamVolume, onRelease. Resolve channel URI through owned provider rows to stable service ID; onTune returns acceptance only, queues native command. Convert Surface with ANativeWindow_fromSurface in platform glue; retain/release native reference on pipeline owner thread after sink detachment. Null surface stops presentation and cancels pending presentation success; release invalidates generation and stops delivery. Reattach resumes according to active mode when feasible.
+The TIF session manages tuning, video surfaces, framework volume and release. Tuning submits an asynchronous native command; success follows actual presentation. Surface removal stops presentation and cancels pending success. Release invalidates obsolete work and stops delivery; reattachment restores the active mode where feasible.
 
 **Acceptance Criteria**
 
@@ -106,7 +118,7 @@ Tune, surface replacement/null and release are exercised; notifyVideoAvailable o
 
 **Requirement Statement**
 
-Use opaque jlong handles backed by registry-owned shared session objects with explicit create/release; JNI entry points copy JVM strings/arrays before return, validate handle and generation, never retain local references. Worker callbacks attach/detach JVM as needed; post to main Handler through weak/managed JVM references. Expose nativeTune, nativeRewind, nativeSelectQuality, nativeGoLive, nativeSetVolume, nativeSetSurface, nativeRelease and immutable snapshots/events. Release joins or asynchronously drains owned work without blocking UI indefinitely.
+JNI connects the Kotlin application/TIF adapter with native playback through validated handles and explicit ownership. Commands flow toward the native runtime; immutable events and state snapshots return to the application thread. Release cancels or drains outstanding work without indefinitely blocking the UI.
 
 **Acceptance Criteria**
 
@@ -118,7 +130,7 @@ Repeated creation/release and stale callback tests show no invalid handles, leak
 
 **Requirement Statement**
 
-Use a thin Kotlin View/Presenter using Android Views and XML layouts: approved keyboard mapping in FR-04.05, modal focus, numeric buffer committed by Enter, invalid number silently ignored, first Backspace selects 30 s and subsequent presses increment. Render immutable native playback snapshot; never infer success from button press. Info dialog 3 s, boundary notice 2 s, error remains actionable. In custom activity use TvView.tune for channel selection and sendAppPrivateCommand with namespaced actions for rewind/quality/live; session handles onAppPrivateCommand. Use same-app explicitly scoped event bridge for custom snapshots (not hidden TIF APIs). UI must not invoke a second bypass player.
+The Kotlin UI implements the approved keyboard controls and dialogs. Channel selection uses TIF tuning; other playback controls use scoped TIF commands. Rewind requires confirmation. The interface displays native playback state, with 3 s information dialogs, 2 s boundary notices and actionable errors. No independent player is permitted.
 
 **Acceptance Criteria**
 
@@ -130,7 +142,7 @@ All approved keys and dialog contexts work without mouse; selection alone never 
 
 **Requirement Statement**
 
-Keep session volume scalar [0,1] and mute flag in native model; effective gain = mute ? 0 : volume times framework gain where separately applicable. TIF onSetStreamVolume maps framework gain to adapter; custom app sends volume via TvView.setStreamVolume or namespaced command with one canonical owner, avoiding double attenuation. Apply GStreamer volume element before audio sink, retain settings across new pipelines.
+The native receiver owns volume and mute settings across playback transitions. Apply application and framework gain only once in the audio pipeline before presentation. Muting produces zero gain.
 
 **Acceptance Criteria**
 
@@ -142,7 +154,7 @@ Volume/mute survive zap, rewind, quality and Go Live; no duplicate gain multipli
 
 **Requirement Statement**
 
-Use ContentResolver and TvContract.Channels/Programs; map immutable serviceId to owned row using input ID and internal provider data; channel number/name from catalogue. Reconcile validated full snapshot by stable key, not delete-all/reinsert. Publish EPG by channel row and stable occurrence ID, UTC start/end epoch milliseconds; remove obsolete owned entries only after valid snapshot. Use applyBatch where supported, serialize provider writes, and never mutate other inputs' rows.
+Project validated service and EPG metadata into Android TV Provider using stable service and programme identities. Preserve channel URIs, reconcile complete snapshots using UTC schedule times and remove obsolete records only after validation. Update only records owned by the IPTV input.
 
 **Acceptance Criteria**
 
@@ -156,7 +168,7 @@ Repeated synchronization creates no duplicates; channel URI remains stable acros
 
 **Requirement Statement**
 
-Run independent C++ RTSP server and REST server (Python FastAPI primary or C++17 alternative) from a shared immutable validated configuration: schemaVersion, broadcastInstanceId, epochUtcMs, service IDs/numbers/names, ordered programme assets, durations, two variants and paths. Launcher generates one epoch/instance and passes it to both; use steady-clock elapsed time anchored to epoch on streaming server, UTC for EPG; clock changes do not reset running media timeline. REST derives schedule from the same epoch/config; document clock synchronization assumptions. Restart creates a new instance and invalidates old playback mapping; catalogue revision separate from instance ID.
+The independent streaming and metadata servers share one validated broadcast configuration, epoch, instance identity and programme schedule. The streaming server maintains a monotonic broadcast clock; metadata uses the same timeline for UTC schedules. Restart creates a new instance and invalidates old timing mappings.
 
 **Acceptance Criteria**
 
@@ -168,7 +180,7 @@ Servers agree on timeline, occurrence IDs and schedule; receiver rejects stale i
 
 **Requirement Statement**
 
-Represent content position as signed 64-bit microseconds since broadcast epoch. For each service compute prefix sums of programme durations and total cycle D; for t>=0, cycle=floor(t/D), local=t mod D, find half-open programme interval [prefix_i,prefix_i+duration_i), asset offset=local-prefix_i. No reset at cycle boundary; history [0,live] only; reject future historical targets. Clamp only when an earlier playable point exists; no additional rewind at earliest position. Schedule IDs include service, cycle and programme index.
+Represent content position in microseconds since broadcast start. Map the continuous timeline to each service's repeating programmes and asset offsets without resetting at cycle boundaries. Only already-broadcast content is available for rewind; clamp to the earliest playable position only if earlier content exists. Programme identities distinguish cycles.
 
 **Acceptance Criteria**
 
@@ -180,7 +192,7 @@ Boundary, large-time, repeated-cycle, clamp and restart unit tests produce deter
 
 **Requirement Statement**
 
-Language-independent HTTP JSON API v1: GET /v1/services returns schemaVersion, complete=true, revision, broadcastInstanceId, epochUtcMs, serverUtcMs and services[{id,number,name,variants:[{id, label,rtspUri}]}]; GET /v1/services/{id}/epg returns instance, coverageStartUtcMs, coverageEndUtcMs, generatedAtUtcMs, programmes[{occurrenceId,title,startUtcMs,endUtcMs}]; GET /v1/clock returns instance, epochUtcMs, livePositionUs, serverUtcMs. 200 valid full data; 404 unknown service; 503 temporarily unavailable; invalid schema treated as failed. Clock endpoint is timing metadata only, not stream control. EPG covers intersecting entries in ±24 h at retrieval, including scheduled pre-start entries if configured; no implied history. Check in a canonical OpenAPI contract independent of implementation language. Use Python/FastAPI as primary implementation; if instructor requires C++, use C++17 with a lightweight HTTP library (initial candidate cpp-httplib) and nlohmann/json, pinned and verified at the dependency gate. Both profiles use identical configuration, endpoints, validation, response semantics and contract tests. Implement only the selected profile; do not require simultaneous implementations. No receiver changes are permitted solely because the server language changes.
+Expose versioned HTTP/JSON service catalogue, EPG and read-only clock interfaces. EPG covers the preceding and following 24 h at retrieval, without implying pre-start playback availability. The primary Python/FastAPI and conditional C++17 alternatives share the same OpenAPI contract, validation and error semantics; only one is required. REST does not control playback.
 
 **Acceptance Criteria**
 
@@ -192,7 +204,7 @@ Independent requests verify schema, stable IDs, UTC time, selected-service cover
 
 **Requirement Statement**
 
-Use libcurl and nlohmann/json in C++ platform adapter (pin versions, verify Android ABI); SQLite via native adapter for last valid snapshots, or bundled SQLite if system access unsuitable. Atomic transactions after full validation, monotonic in-process age and persisted UTC retrieval time with clock-anomaly stale handling. Boot fetch catalogue and selected EPG; 24 h catalogue, 6 h selected EPG, missing/stale on selection, no mandatory all-channel prefetch. HTTP total timeout 5 s including validation budget; cancel obsolete requests, retain valid cache on failure; provider is Android projection, not authoritative cache.
+The native HTTP/JSON client validates metadata before atomic SQLite cache updates. Retrieve the catalogue and selected-service EPG at startup; refresh them every 24 h and 6 h, respectively, and retrieve missing or stale EPG on selection. Enforce a 5 s deadline, retain valid data on failure and cancel obsolete requests. TV Provider is a projection of the cache.
 
 **Acceptance Criteria**
 
@@ -204,7 +216,7 @@ Offline startup, invalid JSON, complete-list removal, stale cache and controlled
 
 **Requirement Statement**
 
-Sample /v1/clock at startup and during playback (initial proposed every 10 s, independent of EPG refresh); estimate server live anchor at client monotonic midpoint of request/response, extrapolate with steady clock; reject stale instance or high RTT samples (>500 ms initial engineering setting). Track anchor age and uncertainty, never fabricate exact position if invalid; retry within metadata deadline and expose unavailable/error if position cannot be established. Clock sync is not PCR recovery.
+Correlate the server live clock with the receiver's monotonic clock using periodic read-only requests, initially every 10 s. Reject stale-instance or high-latency samples (initially above 500 ms RTT), track uncertainty and report unavailable timing when the mapping is invalid. This is distinct from PCR recovery.
 
 **Acceptance Criteria**
 
@@ -218,7 +230,7 @@ Compare derived live position with independent server timeline; validate under r
 
 **Requirement Statement**
 
-Generate at least two services with cyclic programmes, H.264 AVC 8-bit yuv420p, AAC-LC stereo 48 kHz, 25 fps, High 1280x720 ~2.5 Mbps and Low 640x360 ~0.8 Mbps; same source timeline and duration, closed GOP/IDR every 1 s, repeated SPS/PPS, consistent SPTS program/PIDs across assets and variants. Use FFmpeg/ffprobe and synthetic visible timecode plus audio sync cues. These are initial profiles, adjust only after decoder/accuracy verification. Store one TS per programme/quality, not HLS segments.
+Prepare at least two cyclic services, with aligned High and Low H.264/AAC MPEG-TS variants at 25 fps. Initial profiles: High 1280×720 (~2.5 Mbps), Low 640×360 (~0.8 Mbps); stereo AAC-LC at 48 kHz. Use 1 s closed GOP/IDR spacing, consistent SPTS identifiers and visible/audio timing cues. Store one TS per programme/quality.
 
 **Acceptance Criteria**
 
@@ -230,7 +242,7 @@ Verify codec, GOP spacing, actual durations, PAT/PMT and cross-variant alignment
 
 **Requirement Statement**
 
-Offline media preparation records per-asset duration, source hash, video random-access PTS and seek location via FFmpeg/ffprobe or libavformat. Normalize PTS to asset timeline; PCR assists validation and optional coarse seek but is not sole seek key. Store sorted index with timeUs and demux seek timestamp/packet offset when verified. Choose greatest valid random-access time <= local target; handle start and wrap/discontinuity explicitly. No raw byte cut without complete codec/table context.
+Prepare a random-access index for each asset and quality, recording verified seek locations, normalized PTS, duration and asset hash. Select the latest valid random-access point at or before the target while retaining decoder/table context. PCR supports validation, but is not the sole seek reference.
 
 **Acceptance Criteria**
 
@@ -242,7 +254,7 @@ Index points verified against decoded frames; binary search gives bounded backwa
 
 **Requirement Statement**
 
-Use C++ streaming service with libavformat/libavcodec utility APIs for source demux and indexed seek (no re-encoding at runtime), feed parsed H.264/AAC buffers through GStreamer appsrc branches into h264parse/aacparse, mpegtsmux, rtpmp2tpay name=pay0 pt=33. Maintain one continuous session timeline by rescaling and rebasing PTS/DTS across programme/cycle boundaries, keep A/V relative offsets, handle preroll and codec config, mux repeated PAT/PMT/PCR. Use bounded appsrc queues and clock-paced output, never burst entire file. Stop or hold at live edge rather than send unbroadcast media.
+The C++ streaming service performs indexed source seeking and GStreamer remultiplexing without runtime re-encoding. Preserve continuous PTS/DTS and relative A/V timing across programme and cycle boundaries; repeat PAT/PMT/PCR. Deliver clock-paced MPEG-TS over RTP using bounded buffers, never ahead of the live edge.
 
 **Acceptance Criteria**
 
@@ -254,7 +266,7 @@ Packet capture proves MP2T; decoded sequence crosses boundaries without timestam
 
 **Requirement Statement**
 
-Use RTSP 1.0 over TCP, RTP/RTCP UDP unicast, SDP MP2T/90000 payload 33. Use gst-rtsp-server non-shared media per playback generation. Simplify seekable-live integration by using a new RTSP presentation URI per operation: /v1/play/{serviceId}/{quality}/{requestId}/live or /v1/play/{serviceId}/{quality}/{requestId}/at/{targetUs}. DESCRIBE/SETUP/PLAY start a presentation whose NPT zero is the server-selected historical random-access start (or latest live start); no arbitrary in-session Range support required by this profile. Server resolves target on session preparation and validates again at PLAY, sends standard RTSP response or error; use TEARDOWN on old session. Use standard Range npt=0- if client sends it; do not falsely advertise arbitrary live NPT seeking. URI selector is an explicit project-specific RTSP resource contract, not a standardized timeshift URI. No REST command is used to control playback. In-session PLAY Range on global timeline is an optional alternative only after feasibility and team review.
+Use RTSP 1.0/TCP control and RTP/RTCP UDP unicast (MP2T/90000, payload 33). Each playback transition creates a new non-shared RTSP resource identifying service, quality and live/historical target. The server validates and seeks on session start; the previous delivery is torn down. Arbitrary global in-session Range seeking is not required. REST is not playback control.
 
 **Acceptance Criteria**
 
@@ -266,7 +278,7 @@ Packet trace shows RTSP session lifecycle and server-side seek on each confirmed
 
 **Requirement Statement**
 
-Expose read-only GET /v1/playback-anchors/{requestId} on streaming server HTTP companion (or shared metadata service via read-only registry), returning instanceId, serviceId, quality, requestId, requestedUs, effectiveUs, actualStartUs, firstVideoPts90k, clock mapping and status. This is observation only; RTSP alone creates/controls sessions. Publish anchor before first media or allow bounded polling within operation deadline; 404 pending/unknown distinguished by client context; expire after session cleanup. Bind anchor to actual mux output timestamp domain, not original file PTS. If GStreamer remux changes offsets, measure first emitted video PES PTS from output or configure and verify mapping. No assumption that RTP timestamp equals video PTS.
+Expose read-only start-anchor metadata for each playback request, mapping the requested/effective and actual broadcast positions to the emitted video PTS. Make anchors available within the operation deadline and expire them on cleanup. Verify the mapping against remultiplexed TS; RTP timestamps alone do not identify video presentation position.
 
 **Acceptance Criteria**
 
@@ -278,7 +290,7 @@ Anchor corresponds to independently inspected emitted TS and correct generation;
 
 **Requirement Statement**
 
-Each requestId owns session source, mux, transport and cancellation token; one active delivery per viewer in steady state. TEARDOWN and explicit supersession cancel producer, remove media transport and release resources within 2 s; disconnect/RTSP session timeout cleanup bounded and documented (initial 10 s idle cleanup; keepalive configured below timeout where feasible). Reject unsupported quality/service, invalid timestamps and invalid instance with protocol errors; log reason and requestId. Do not share a seekable source among unrelated sessions.
+Each RTSP delivery owns its source, transport and cancellation state. Maintain one active delivery per viewer in steady state. Explicit teardown or supersession releases resources within 2 s; disconnect cleanup is bounded (initial 10 s idle timeout). Reject invalid service, quality, position or instance using protocol errors.
 
 **Acceptance Criteria**
 
@@ -290,7 +302,7 @@ Repeated switching and teardown show no orphan sender; injected failures reach t
 
 **Requirement Statement**
 
-Maintain distinct production services and TCP/UDP endpoints; log server selected asset, cycle, target/effective/actual time, RTP stream identity, requestId and start/end events. Use read-only anchor/clock metadata without substituting HTTP media delivery. Store packet capture and test content hashes separately.
+Maintain separate streaming and metadata endpoints. Correlate requested and served media through request identities, asset/timeline information and delivery events. Retain packet captures and media hashes. Clock and anchor metadata must not replace RTP delivery or RTSP control.
 
 **Acceptance Criteria**
 
@@ -304,7 +316,7 @@ Network trace distinguishes REST JSON, RTSP control and RTP MPEG-TS; logs correl
 
 **Requirement Statement**
 
-Use GStreamer Android SDK, rtspsrc protocols=udp with initial jitter latency 150 ms, dynamic pad caps MP2T/90000 -> rtpmp2tdepay -> tee; branch A queue -> appsink for own TS parser, branch B queue -> tsdemux -> h264parse/aacparse -> decodebin (prefer Android MediaCodec, software fallback if verified) -> synchronized video/audio sinks. Video sink implements GstVideoOverlay with ANativeWindow; audio branch volume then audio sink. Explicitly package required plugins including RTSP, RTP, MPEG-TS, app, codecs and sinks for chosen ABI. Do not rely on Media3 RTSP for MP2T without proof.
+GStreamer receives RTP/UDP and extracts MPEG-TS, initially with 150 ms jitter latency. Split the TS into independent PAT/PMT parsing and A/V playback branches. Demultiplex, decode and present synchronized audio and video through the audio output and TIF surface. Prefer MediaCodec; verified software decoding is acceptable.
 
 **Acceptance Criteria**
 
@@ -316,7 +328,7 @@ Actual Android runtime displays and audibly plays both variants, captures raw TS
 
 **Requirement Statement**
 
-GStreamer owns reception/decode scheduling; parser branch uses separate bounded queue and worker, no blocking streaming callbacks on UI or disk. Start with 2 MiB parser queue and 500 ms playback queue limits (tunable after measurements); parser overflow resets partial sections and records discontinuity, waits for next tables; never silently drop playback media to meet a queue target. Use ref-counted GstBuffer or copied bounded chunks with explicit ownership. Stop/flush/wake consumers on cancellation and join worker before freeing.
+Use separate bounded parser and playback queues under the producer–consumer model (initially 2 MiB and 500 ms respectively). Parsing must not block reception or silently drop playback media. Parser overflow resets incomplete sections and records discontinuity. Cancel and drain workers safely before releasing resources.
 
 **Acceptance Criteria**
 
@@ -328,7 +340,7 @@ Stress and malformed input do not deadlock; parser backlog is bounded, playback 
 
 **Requirement Statement**
 
-Implement portable C++ TS framing and PSI assembly: sync 0x47, 188-byte packets, header PID, TEI, PUSI, adaptation field bounds, continuity counter for payload, discontinuity reset, pointer_field including tail of prior section, multiple sections per packet, section_length bounds, MPEG-2 CRC32, current_next_indicator, version/section numbers. Reject truncated/invalid data, ignore duplicates, assemble complete current table before publishing. PAT PID 0, ignore program 0 as PMT mapping; retain all program mappings. PMT selected program from SPTS and PAT mapping; parse PCR PID, program/ES descriptor lengths, stream_type and ES PID safely. No library PSI parser substitutes for own code.
+Implement portable C++ TS/PSI parsing independently of the playback library. Validate 188-byte packet framing, continuity, section boundaries, CRC and table completeness. PAT identifies programme-to-PMT mappings (excluding programme zero); PMT identifies PCR PID, elementary stream PIDs and types. Publish only complete valid current tables.
 
 **Acceptance Criteria**
 
@@ -340,7 +352,7 @@ Unit fixtures cover split/multiple sections, pointer, CRC, loss, duplicates, inv
 
 **Requirement Statement**
 
-Reset PSI state per new generation and relevant programme structure change; stable prepared SPTS requires no mandatory continuous version monitoring. Keep parsing until complete valid PAT/PMT, publish immutable structured record with requestId, service, quality, program number, mapping, PCR PID, ES list and validation status to logs/JSON evidence; retain latest result. If unexpected structure change is signaled, reset/reacquire; parser branch may remain listening at low cost. Invalid/incomplete tables never publish valid results.
+Reset parser state on a new playback generation or relevant structure change. Publish and retain immutable validated PAT/PMT results associated with the correct service, quality and request. Invalid or incomplete tables must not be reported as valid. Stable prepared SPTS does not require continuous version monitoring.
 
 **Acceptance Criteria**
 
@@ -352,7 +364,7 @@ Results observable within 2 s of complete required tables, attributable to corre
 
 **Requirement Statement**
 
-Correlate server anchor actualStartUs/firstVideoPts90k with decoded video presentation timestamps and pipeline segment/running-time mapping. Normalize 33-bit PTS unwrap and reset per generation; track last actually rendered frame timestamp via sink render instrumentation or a verified clock-scheduled sink callback with presentation evidence. A pad probe before sink, received PCR, RTP timestamp or query_position alone is not proof of actual presentation. If selected sink cannot expose sufficient presentation timing, implement platform adapter instrumentation (e.g. custom clock-synchronized render sink) and validate against visible timecode; do not fake position from wall clock. Maintain thread-safe last-presented snapshot and reject stale generation.
+Map actual rendered video timestamps to the shared broadcast timeline using the server start anchor, PTS and pipeline clock mapping. Reset the mapping for each generation and handle timestamp wrap. Independently verify presentation timing against visible timecode; PCR, RTP arrival, upstream probes or position queries alone are insufficient.
 
 **Acceptance Criteria**
 
@@ -364,7 +376,7 @@ Independently measure actual first frame and current presented position against 
 
 **Requirement Statement**
 
-Treat RTSP success, pipeline PLAYING and first received/decoded buffer as intermediate events only. Mark operation success on confirmed presentation of expected generation and valid anchor; update active service/quality/mode atomically, notify TIF video available and UI snapshot. For surface absent do not declare success. Bus ERROR/EOS unexpected, invalid anchor or deadline produces typed failure.
+Report playback success only after actual presentation of the expected generation on a valid surface with a verified anchor. RTSP acceptance and decoded buffers are intermediate events. Update the active service, mode and quality together, notify TIF and publish UI state. Failures terminate with typed errors.
 
 **Acceptance Criteria**
 
@@ -376,7 +388,7 @@ Trace demonstrates command acceptance precedes actual presentation; stale render
 
 **Requirement Statement**
 
-At confirmation sample presented position P, compute target=P-30s*n using checked integer arithmetic, clamp to earliest playable only if earlier position exists; request new RTSP generation at target. Rewind preserves active quality. Quality selection in live requests live URI, in rewind requests captured presented position; same quality no-op. Go Live requests live URI preserving quality. Record server effective/actual start, notify clamp/no-history nonblocking. Keep old playback snapshot for recovery; stop old pipeline before activating new one as default; visible transition permitted.
+Confirmed rewind subtracts selected 30 s steps from the presented position, preserves quality and clamps only when earlier content exists. A quality change retains live mode or the captured historical position; selecting the same quality is a no-op. Go Live preserves quality. Transitions use new RTSP presentations and retain the previous stable state for recovery.
 
 **Acceptance Criteria**
 
@@ -388,7 +400,7 @@ Repeated rewind uses fresh rendered reference; both quality modes and Go Live co
 
 **Requirement Statement**
 
-Use single C++ control executor with monotonically increasing generation, explicit states Idle, Starting, Live, Rewind, Switching, Recovering, Unavailable, Released and separate UI selection state. Each pending operation stores kind, deadline, intended service/quality/mode and captured position; callbacks carry generation. Zap latest valid wins, 500 ms minimum initiation gap, retain last desired selection and use desired channel as rapid navigation reference; Go Live supersedes rewind/quality, not pending zap; block additional rewind/quality confirmations during transition. Cancel superseded work and ignore late events. Use steady-clock timers, not UI sleeps.
+One native control executor manages playback state, deadlines and operation generations. Latest valid zap wins, with a 500 ms minimum initiation interval. Go Live supersedes rewind/quality, not pending zap. Block further rewind/quality confirmations during transitions, cancel obsolete work and ignore stale events. Use monotonic timers.
 
 **Acceptance Criteria**
 
@@ -400,7 +412,7 @@ Deterministic host tests cover races, priority, rate-limit expiry, timeout and r
 
 **Requirement Statement**
 
-Use typed error codes for RTSP rejection, network timeout, no usable media, invalid TS/anchor, decoder/surface failure and cancellation; distinguish expected cancellation from error. Operation deadline 10 s from user command including rate limit; media loss watchdog 5 s from last usable media, recovery at most 10 s; one restoration attempt using previous mode/quality and historical position when feasible, else Unavailable with retry/zap/Go Live as applicable. On timeout invalidate generation before teardown; no unbounded retries.
+Distinguish RTSP, network, media, TS/anchor and decoder/surface failures from expected cancellation. Bound playback operations to 10 s including rate-limit delays, media-loss detection to 5 s and recovery to 10 s. Attempt one restoration of the previous stable mode, quality and historical position where feasible; otherwise report unavailable with applicable recovery controls. No unbounded retries.
 
 **Acceptance Criteria**
 
@@ -412,7 +424,7 @@ Fault injection demonstrates terminal states and actionable messages; no false s
 
 **Requirement Statement**
 
-Use RAII for native sessions, sockets/library handles, GstObject references, worker threads, ANativeWindow and JNI references. One pipeline owner GLib context; marshal state transitions to it; stop producers, flush queues, detach callbacks/sinks, set pipeline NULL, release references in order. Use cancellation and bounded wait; log active session/resource counts. No direct UI-thread blocking teardown.
+Use RAII and explicit ownership for native sessions, buffers, library handles, threads, surfaces and JNI references. A single pipeline owner serializes transitions. Cancel producers, flush queues, detach callbacks, stop playback and release resources in order without blocking the UI. Record active resource counts.
 
 **Acceptance Criteria**
 
@@ -426,7 +438,7 @@ Use RAII for native sessions, sockets/library handles, GstObject references, wor
 
 **Requirement Statement**
 
-Instrument monotonic timestamps for command, dispatch, RTSP response, first actual render, parser completion, error and cleanup; use requestId/generation correlation. Prepare visible source timeline/cycle markers and synchronized audio cues, independently inspect packets/metadata with ffprobe, TSDuck or Wireshark. Keep test oracle independent of receiver estimates. Capture actual results, logs, source checksum, environment and test IDs; do not mark unexecuted tests passed.
+Record correlated command, RTSP response, actual rendering, parser, error and cleanup timestamps. Verify using independent timeline markers, synchronized audio cues and packet/metadata inspection. Preserve test IDs, environment, media hashes, logs and actual outcomes; never count an unexecuted test as passed.
 
 **Acceptance Criteria**
 
@@ -438,7 +450,7 @@ Evidence supports approved 20-attempt metrics, accuracy, 100-operation stability
 
 **Requirement Statement**
 
-First validate native GStreamer ABI/plugins, actual MP2T reception and parser access, TIF surface and first-render observability; then server RTSP resource routing and remux anchor mapping, programme/cycle continuity and quality changes; finally integrate metadata and full UI. If a dependency fails, investigate alternative compatible implementation while preserving C++ middleware/TIF/RTSP/MPEG-TS/RTP; document change and get approval before changing approved behavior. No fallback to ordinary Android player, HLS or non-TIF app.
+Verify native media/TIF compatibility and observable rendering first, then RTSP seeking, anchor mapping, timeline continuity and quality switching, followed by metadata and UI integration. Document feasibility issues and obtain approval before changing approved behavior. Preserve mandatory C++ middleware, TIF and RTSP/RTP MPEG-TS architecture; no ordinary player, HLS or non-TIF substitute.
 
 **Acceptance Criteria**
 
@@ -453,9 +465,9 @@ Record each spike as NOT EXECUTED until real evidence; no production compatibili
 
 ## Approved decisions and conditional implementation profile
 
-OQ-53: New RTSP presentation resource per operation approved; no mandatory in-session global NPT Range.
-OQ-54 / OQ-08: Project-owned TIF-integrated Live TV application selected from the outset; runtime feasibility checks remain mandatory.
-OQ-55: Python/FastAPI primary OTT MW REST profile; C++17 alternative specified pending instructor confirmation of language scope. Only one conforming metadata server implementation is required. Confirm before committing to the metadata implementation.
-OQ-56: Kotlin with Android Views/XML approved; JNI and C++17 middleware retained.
+- **OQ-53 — RTSP:** New presentation per operation; no mandatory in-session global NPT Range.
+- **OQ-54 / OQ-08 — Application:** Project-owned TIF-integrated Live TV application, subject to runtime feasibility verification.
+- **OQ-55 — Metadata server:** Python/FastAPI is the primary profile, with a conditional C++17 alternative pending instructor confirmation of language scope. Only one conforming implementation is required; language scope is subject to confirmation before implementation commitment.
+- **OQ-56 — Receiver technologies:** Kotlin and Android Views/XML, with JNI and C++17 middleware.
 
-All 35 TRs approved. Do not silently weaken approved FR/NFR if a spike fails. No source code authored and no verification result claimed.
+All 35 baseline requirements remain in force. Changes to approved FR/NFR require a documented decision. This editorial revision does not claim verification results.
