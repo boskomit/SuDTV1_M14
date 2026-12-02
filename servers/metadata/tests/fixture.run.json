@@ -1,0 +1,51 @@
+{
+ "schemaVersion": 1,
+ "broadcastInstanceId": "inst-1",
+ "epochUtcMs": 1700000000000,
+ "mediaDir": "/unused",
+ "mpegts": {
+  "videoPid": 256,
+  "audioPid": 257
+ },
+ "services": [
+  {
+   "id": "svc-one",
+   "number": 1,
+   "name": "M14 One",
+   "programmes": [
+    {
+     "assetId": "one-a",
+     "title": "One Alpha",
+     "durationUs": 40000000
+    },
+    {
+     "assetId": "one-b",
+     "title": "One Bravo",
+     "durationUs": 60000000
+    },
+    {
+     "assetId": "one-c",
+     "title": "One Charlie",
+     "durationUs": 20000000
+    }
+   ]
+  },
+  {
+   "id": "svc-two",
+   "number": 2,
+   "name": "M14 Two",
+   "programmes": [
+    {
+     "assetId": "two-a",
+     "title": "Two Alpha",
+     "durationUs": 30000000
+    },
+    {
+     "assetId": "two-b",
+     "title": "Two Bravo",
+     "durationUs": 50000000
+    }
+   ]
+  }
+ ]
+}

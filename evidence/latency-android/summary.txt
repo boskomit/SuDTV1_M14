@@ -1,0 +1,5 @@
+rewind: 20/20 presented; <= 5000 ms: 20/20; median 719 ms; max 739
+quality_live: 20/20 presented; <= 5000 ms: 20/20; median 715 ms; max 760
+quality_rewind: 20/20 presented; <= 5000 ms: 20/20; median 703 ms; max 728
+golive: 20/20 presented; <= 5000 ms: 20/20; median 722 ms; max 817
+zap: 20/20 presented; <= 3000 ms: 20/20; median 716 ms; max 738

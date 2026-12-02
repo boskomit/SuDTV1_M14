@@ -1,0 +1,25 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "rs.m14.iptv"
+    compileSdk = 34
+    ndkVersion = "27.1.12297006"
+    defaultConfig {
+        applicationId = "rs.m14.iptv"
+        minSdk = 28
+        targetSdk = 34
+        versionCode = 1
+        versionName = "0.1.0"
+        // Emulator image is x86; extend after the GStreamer ABI gate.
+        ndk { abiFilters += listOf("x86") }
+    }
+    // Native libraries are built by scripts/build_android.sh (ndk-build, GStreamer SDK) into src/main/jniLibs.
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    buildTypes { release { isMinifyEnabled = false } }
+}
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+}

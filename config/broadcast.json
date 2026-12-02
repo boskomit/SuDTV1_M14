@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "services": [
+    {"id": "svc-one", "number": 1, "name": "M14 One",
+     "programmes": [
+       {"assetId": "one-a", "title": "One Alpha", "durationSec": 40, "tone": 440},
+       {"assetId": "one-b", "title": "One Bravo", "durationSec": 60, "tone": 554},
+       {"assetId": "one-c", "title": "One Charlie", "durationSec": 20, "tone": 659}]},
+    {"id": "svc-two", "number": 2, "name": "M14 Two",
+     "programmes": [
+       {"assetId": "two-a", "title": "Two Alpha", "durationSec": 30, "tone": 330},
+       {"assetId": "two-b", "title": "Two Bravo", "durationSec": 50, "tone": 392}]}
+  ],
+  "variants": {
+    "high": {"width": 1280, "height": 720, "videoKbps": 2500, "audioKbps": 128},
+    "low":  {"width": 640,  "height": 360, "videoKbps": 800,  "audioKbps": 64}
+  },
+  "mpegts": {"pmtPid": 4096, "videoPid": 256, "audioPid": 257, "pcrPid": 256, "programNumber": 1}
+}

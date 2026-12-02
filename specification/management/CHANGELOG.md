@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0 — Editorial revision (2026-12-02)
+- Shortened TR statements and NFR introduction for readability; preserved all IDs, traceability and acceptance criteria.
+- Retained the original TR as a normative reference and all approved US, HLR, FR and test documents unchanged.
+- Integrated twelve vector architecture diagrams, retained the six original interaction/state diagrams, and rebuilt the consolidated PDF with a contents page and consistent layout.
+- No implementation changes or new execution results.
+
 ## 0.1 — HLR draft
 - Recorded seven team-provided user stories in English.
 - Added proposed HLRs with source traceability and verification intents.

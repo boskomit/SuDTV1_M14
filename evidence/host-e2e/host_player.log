@@ -1,0 +1,136 @@
+  TRACE ev=decoder_policy software (MediaCodec amc* demoted)
+ok   waitFor([&] { std::lock_guard<std::mutex> l(sink.mx); return sink.haveCat; }, 8000): catalogue retrieved over libcurl (2 services)
+  TRACE t_us=6465355058 gen=0 ev=clock live_us=582800021 uncertainty_us=14195
+  TRACE t_us=6466338046 gen=0 ev=command kind=tune svc=svc-one
+  TRACE t_us=6466338123 gen=1 ev=dispatch req=inst-1795967877.host65278.1 svc=svc-one q=high live
+  TRACE t_us=6466350019 gen=1 ev=rtsp_request req=inst-1795967877.host65278.1 rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795967877.host65278.1/live
+  TRACE t_us=6466352281 gen=1 ev=pipeline_state req=inst-1795967877.host65278.1 NULL->READY
+  TRACE t_us=6466352420 gen=1 ev=pipeline_state req=inst-1795967877.host65278.1 READY->PAUSED
+  TRACE t_us=6467427273 gen=1 ev=rtsp_response req=inst-1795967877.host65278.1 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6467461962 gen=1 ev=anchor req=inst-1795967877.host65278.1 actual_start_us=583000000
+  TRACE t_us=6467511113 gen=1 ev=decoded_pad req=inst-1795967877.host65278.1 video/x-raw
+  TRACE t_us=6467513890 gen=1 ev=video_chain req=inst-1795967877.host65278.1 decoder caps video/x-raw
+  TRACE t_us=6468519311 gen=1 ev=first_frame req=inst-1795967877.host65278.1 pts_us=1279055
+  TRACE t_us=6468619741 gen=1 ev=decoded_pad req=inst-1795967877.host65278.1 audio/x-raw
+  TRACE t_us=6468633090 gen=1 ev=pipeline_state req=inst-1795967877.host65278.1 PAUSED->PLAYING
+  TRACE t_us=6468633127 gen=1 ev=parser_complete req=inst-1795967877.host65278.1 pcr_pid=256 streams=2
+  TRACE t_us=6468633180 gen=1 ev=anchor_validated req=inst-1795967877.host65278.1 first_pts_delta_90k=0
+  TRACE t_us=6468633225 gen=1 ev=parser_complete
+  TRACE t_us=6468633376 gen=1 ev=render content_us=583000000
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Live; }, 10000): live starts (2314 ms)
+ok   waitFor([&] { std::lock_guard<std::mutex> l(sink.mx); return sink.epgCount > 0; }, 6000): EPG retrieved for the selected service (8699 programmes)
+  TRACE t_us=6475332104 gen=0 ev=clock live_us=592776638 uncertainty_us=14756
+ok   s.state == State::Live && s.active && *s.active == "svc-one": stable live on svc-one
+ok   sink.psiCount >= 1 && sink.lastPsi.find("\"pcrPid\":256") != std::string::npos && sink.lastPsi.find("\"requestId\":\"") != std::string::npos: own PAT/PMT result attributed to the stream
+  TRACE t_us=6476651616 gen=1 ev=command kind=rewind steps=1
+  TRACE t_us=6476651636 gen=1 ev=cleanup cancel
+  TRACE t_us=6476651701 gen=2 ev=dispatch req=inst-1795967877.host65278.2 svc=svc-one q=high at=561110361
+  TRACE t_us=6476665032 gen=1 ev=psi_stats req=inst-1795967877.host65278.1 pushed=2895200 dropped=0 overflow=0 ts_packets=15400 sync_loss=0 cc_err=0 crc_err=0 sections=164
+  TRACE t_us=6476665247 gen=1 ev=cleanup req=inst-1795967877.host65278.1 pipeline released
+  TRACE t_us=6476666304 gen=2 ev=rtsp_request req=inst-1795967877.host65278.2 rtsp://127.0.0.1:8556/v1/play/svc-one/high/inst-1795967877.host65278.2/at/561110361
+  TRACE t_us=6476666978 gen=2 ev=pipeline_state req=inst-1795967877.host65278.2 NULL->READY
+  TRACE t_us=6476667122 gen=2 ev=pipeline_state req=inst-1795967877.host65278.2 READY->PAUSED
+  TRACE t_us=6477725763 gen=2 ev=rtsp_response req=inst-1795967877.host65278.2 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6477778280 gen=2 ev=anchor req=inst-1795967877.host65278.2 actual_start_us=561000000
+  TRACE t_us=6478833094 gen=2 ev=decoded_pad req=inst-1795967877.host65278.2 video/x-raw
+  TRACE t_us=6478835264 gen=2 ev=video_chain req=inst-1795967877.host65278.2 decoder caps video/x-raw
+  TRACE t_us=6478859033 gen=2 ev=first_frame req=inst-1795967877.host65278.2 pts_us=1262940
+  TRACE t_us=6478860082 gen=2 ev=decoded_pad req=inst-1795967877.host65278.2 audio/x-raw
+  TRACE t_us=6478861859 gen=2 ev=pipeline_state req=inst-1795967877.host65278.2 PAUSED->PLAYING
+  TRACE t_us=6478861882 gen=2 ev=parser_complete req=inst-1795967877.host65278.2 pcr_pid=256 streams=2
+  TRACE t_us=6478861901 gen=2 ev=anchor_validated req=inst-1795967877.host65278.2 first_pts_delta_90k=0
+  TRACE t_us=6478861961 gen=2 ev=parser_complete
+  TRACE t_us=6478862020 gen=2 ev=render content_us=561000000
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Rewind; }, 10000): rewind presents (2213 ms)
+ok   s.state == State::Rewind && d > 27 && d < 42: delay behind live = 35.3 s
+  TRACE t_us=6482864854 gen=2 ev=command kind=quality q=low
+  TRACE t_us=6482864898 gen=2 ev=cleanup cancel
+  TRACE t_us=6482864931 gen=3 ev=dispatch req=inst-1795967877.host65278.3 svc=svc-one q=low at=565023597
+  TRACE t_us=6482878134 gen=2 ev=psi_stats req=inst-1795967877.host65278.2 pushed=1460760 dropped=0 overflow=0 ts_packets=7770 sync_loss=0 cc_err=0 crc_err=0 sections=84
+  TRACE t_us=6482878325 gen=2 ev=cleanup req=inst-1795967877.host65278.2 pipeline released
+  TRACE t_us=6482879254 gen=3 ev=rtsp_request req=inst-1795967877.host65278.3 rtsp://127.0.0.1:8556/v1/play/svc-one/low/inst-1795967877.host65278.3/at/565023597
+  TRACE t_us=6482879944 gen=3 ev=pipeline_state req=inst-1795967877.host65278.3 NULL->READY
+  TRACE t_us=6482880086 gen=3 ev=pipeline_state req=inst-1795967877.host65278.3 READY->PAUSED
+  TRACE t_us=6483921454 gen=3 ev=rtsp_response req=inst-1795967877.host65278.3 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6483992064 gen=3 ev=anchor req=inst-1795967877.host65278.3 actual_start_us=565000000
+  TRACE t_us=6485018022 gen=3 ev=decoded_pad req=inst-1795967877.host65278.3 video/x-raw
+  TRACE t_us=6485020185 gen=3 ev=video_chain req=inst-1795967877.host65278.3 decoder caps video/x-raw
+  TRACE t_us=6485049392 gen=3 ev=decoded_pad req=inst-1795967877.host65278.3 audio/x-raw
+  TRACE t_us=6485060695 gen=3 ev=first_frame req=inst-1795967877.host65278.3 pts_us=1245655
+  TRACE t_us=6485061538 gen=3 ev=pipeline_state req=inst-1795967877.host65278.3 PAUSED->PLAYING
+  TRACE t_us=6485061604 gen=3 ev=parser_complete req=inst-1795967877.host65278.3 pcr_pid=256 streams=2
+  TRACE t_us=6485061642 gen=3 ev=anchor_validated req=inst-1795967877.host65278.3 first_pts_delta_90k=0
+  TRACE t_us=6485061697 gen=3 ev=parser_complete
+  TRACE t_us=6485061756 gen=3 ev=render content_us=565000000
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Rewind && s.quality && *s.quality == Quality::Low; }, 10000): quality switch in rewind keeps rewind mode; indicator Low after presentation
+  TRACE t_us=6485342177 gen=0 ev=clock live_us=602787190 uncertainty_us=14739
+ok   d > 27 && d < 48: delay after quality switch 37.5 s
+  TRACE t_us=6488078495 gen=3 ev=command kind=golive
+  TRACE t_us=6488078533 gen=3 ev=cleanup cancel
+  TRACE t_us=6488078559 gen=4 ev=dispatch req=inst-1795967877.host65278.4 svc=svc-one q=low live
+  TRACE t_us=6488091600 gen=3 ev=psi_stats req=inst-1795967877.host65278.3 pushed=448756 dropped=0 overflow=0 ts_packets=2387 sync_loss=0 cc_err=0 crc_err=0 sections=64
+  TRACE t_us=6488091788 gen=3 ev=cleanup req=inst-1795967877.host65278.3 pipeline released
+  TRACE t_us=6488092812 gen=4 ev=rtsp_request req=inst-1795967877.host65278.4 rtsp://127.0.0.1:8556/v1/play/svc-one/low/inst-1795967877.host65278.4/live
+  TRACE t_us=6488093483 gen=4 ev=pipeline_state req=inst-1795967877.host65278.4 NULL->READY
+  TRACE t_us=6488093624 gen=4 ev=pipeline_state req=inst-1795967877.host65278.4 READY->PAUSED
+  TRACE t_us=6489149121 gen=4 ev=rtsp_response req=inst-1795967877.host65278.4 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6489204482 gen=4 ev=anchor req=inst-1795967877.host65278.4 actual_start_us=605000000
+  TRACE t_us=6490207672 gen=4 ev=decoded_pad req=inst-1795967877.host65278.4 video/x-raw
+  TRACE t_us=6490209922 gen=4 ev=video_chain req=inst-1795967877.host65278.4 decoder caps video/x-raw
+  TRACE t_us=6490270983 gen=4 ev=decoded_pad req=inst-1795967877.host65278.4 audio/x-raw
+  TRACE t_us=6490274491 gen=4 ev=first_frame req=inst-1795967877.host65278.4 pts_us=1259507
+  TRACE t_us=6490275230 gen=4 ev=parser_complete req=inst-1795967877.host65278.4 pcr_pid=256 streams=2
+  TRACE t_us=6490275302 gen=4 ev=anchor_validated req=inst-1795967877.host65278.4 first_pts_delta_90k=0
+  TRACE t_us=6490275266 gen=4 ev=pipeline_state req=inst-1795967877.host65278.4 PAUSED->PLAYING
+  TRACE t_us=6490275351 gen=4 ev=parser_complete
+  TRACE t_us=6490275388 gen=4 ev=render content_us=605000000
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Live; }, 10000): go live returns to Live
+ok   s.mode == Mode::Live && s.quality && *s.quality == Quality::Low: live keeps quality Low
+  TRACE t_us=6492291639 gen=4 ev=command kind=tune svc=svc-two
+  TRACE t_us=6492291654 gen=4 ev=cleanup cancel
+  TRACE t_us=6492291694 gen=5 ev=dispatch req=inst-1795967877.host65278.5 svc=svc-two q=low live
+  TRACE t_us=6492304934 gen=4 ev=psi_stats req=inst-1795967877.host65278.4 pushed=290836 dropped=0 overflow=0 ts_packets=1547 sync_loss=0 cc_err=0 crc_err=0 sections=44
+  TRACE t_us=6492305109 gen=4 ev=cleanup req=inst-1795967877.host65278.4 pipeline released
+  TRACE t_us=6492305895 gen=5 ev=rtsp_request req=inst-1795967877.host65278.5 rtsp://127.0.0.1:8556/v1/play/svc-two/low/inst-1795967877.host65278.5/live
+  TRACE t_us=6492306503 gen=5 ev=pipeline_state req=inst-1795967877.host65278.5 NULL->READY
+  TRACE t_us=6492306638 gen=5 ev=pipeline_state req=inst-1795967877.host65278.5 READY->PAUSED
+  TRACE t_us=6493352823 gen=5 ev=rtsp_response req=inst-1795967877.host65278.5 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6493416869 gen=5 ev=anchor req=inst-1795967877.host65278.5 actual_start_us=609000000
+  TRACE t_us=6494452938 gen=5 ev=decoded_pad req=inst-1795967877.host65278.5 video/x-raw
+  TRACE t_us=6494455201 gen=5 ev=video_chain req=inst-1795967877.host65278.5 decoder caps video/x-raw
+  TRACE t_us=6494481782 gen=5 ev=decoded_pad req=inst-1795967877.host65278.5 audio/x-raw
+  TRACE t_us=6494484153 gen=5 ev=first_frame req=inst-1795967877.host65278.5 pts_us=1250383
+  TRACE t_us=6494484940 gen=5 ev=pipeline_state req=inst-1795967877.host65278.5 PAUSED->PLAYING
+  TRACE t_us=6494484991 gen=5 ev=parser_complete req=inst-1795967877.host65278.5 pcr_pid=256 streams=2
+  TRACE t_us=6494485047 gen=5 ev=anchor_validated req=inst-1795967877.host65278.5 first_pts_delta_90k=0
+  TRACE t_us=6494485102 gen=5 ev=parser_complete
+  TRACE t_us=6494485144 gen=5 ev=render content_us=609000000
+ok   waitFor([&] { auto s = sink.get(); return s.state == State::Live && s.active && *s.active == "svc-two"; }, 10000): zap to svc-two
+ok   sink.muted && sink.vol > 0.29f && sink.vol < 0.31f: volume/mute retained across playback changes
+  TRACE t_us=6494485378 gen=5 ev=cleanup cancel
+  TRACE t_us=6494496388 gen=5 ev=psi_stats req=inst-1795967877.host65278.5 pushed=34216 dropped=0 overflow=0 ts_packets=182 sync_loss=0 cc_err=0 crc_err=0 sections=4
+  TRACE t_us=6494496541 gen=5 ev=cleanup req=inst-1795967877.host65278.5 pipeline released
+ok   waitFor([&] { return sink.get().state == State::Idle; }, 3000): null surface stops presentation
+  TRACE t_us=6494505530 gen=6 ev=cleanup cancel
+  TRACE t_us=6494505567 gen=7 ev=dispatch req=inst-1795967877.host65278.7 svc=svc-two q=low live
+  TRACE t_us=6494506902 gen=7 ev=rtsp_request req=inst-1795967877.host65278.7 rtsp://127.0.0.1:8556/v1/play/svc-two/low/inst-1795967877.host65278.7/live
+  TRACE t_us=6494507769 gen=7 ev=pipeline_state req=inst-1795967877.host65278.7 NULL->READY
+  TRACE t_us=6494507931 gen=7 ev=pipeline_state req=inst-1795967877.host65278.7 READY->PAUSED
+  TRACE t_us=6495389016 gen=0 ev=clock live_us=612833507 uncertainty_us=15285
+  TRACE t_us=6495558664 gen=7 ev=rtsp_response req=inst-1795967877.host65278.7 stream set up (SDP/SETUP/PLAY accepted)
+  TRACE t_us=6495618841 gen=7 ev=anchor req=inst-1795967877.host65278.7 actual_start_us=611000000
+  TRACE t_us=6496665181 gen=7 ev=decoded_pad req=inst-1795967877.host65278.7 video/x-raw
+  TRACE t_us=6496667437 gen=7 ev=video_chain req=inst-1795967877.host65278.7 decoder caps video/x-raw
+  TRACE t_us=6496682020 gen=7 ev=first_frame req=inst-1795967877.host65278.7 pts_us=1255250
+  TRACE t_us=6496695903 gen=7 ev=decoded_pad req=inst-1795967877.host65278.7 audio/x-raw
+  TRACE t_us=6496697614 gen=7 ev=pipeline_state req=inst-1795967877.host65278.7 PAUSED->PLAYING
+  TRACE t_us=6496697670 gen=7 ev=parser_complete req=inst-1795967877.host65278.7 pcr_pid=256 streams=2
+  TRACE t_us=6496697746 gen=7 ev=anchor_validated req=inst-1795967877.host65278.7 first_pts_delta_90k=0
+  TRACE t_us=6496697791 gen=7 ev=parser_complete
+  TRACE t_us=6496697825 gen=7 ev=render content_us=611000000
+ok   waitFor([&] { return sink.get().state == State::Live; }, 10000): surface reattach resumes live
+  TRACE t_us=6496699290 gen=7 ev=cleanup cancel
+  TRACE t_us=6496699317 gen=8 ev=cleanup release
+  TRACE t_us=6496711210 gen=7 ev=psi_stats req=inst-1795967877.host65278.7 pushed=28952 dropped=0 overflow=0 ts_packets=154 sync_loss=0 cc_err=0 crc_err=0 sections=4
+  TRACE t_us=6496711360 gen=7 ev=cleanup req=inst-1795967877.host65278.7 pipeline released
+HOST E2E OK

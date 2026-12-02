@@ -1,0 +1,154 @@
+[
+ {
+  "case": "live_high",
+  "bytes": 2368800,
+  "own": {
+   "programs": [
+    {
+     "program": 1,
+     "pmtPid": 32
+    }
+   ],
+   "pcrPid": 256,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "ffprobe": {
+   "program": 1,
+   "pmtPid": 32,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "match": true
+ },
+ {
+  "case": "live_low",
+  "bytes": 921200,
+  "own": {
+   "programs": [
+    {
+     "program": 1,
+     "pmtPid": 32
+    }
+   ],
+   "pcrPid": 256,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "ffprobe": {
+   "program": 1,
+   "pmtPid": 32,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "match": true
+ },
+ {
+  "case": "hist_high",
+  "bytes": 2434600,
+  "own": {
+   "programs": [
+    {
+     "program": 1,
+     "pmtPid": 32
+    }
+   ],
+   "pcrPid": 256,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "ffprobe": {
+   "program": 1,
+   "pmtPid": 32,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "match": true
+ },
+ {
+  "case": "hist_low",
+  "bytes": 855400,
+  "own": {
+   "programs": [
+    {
+     "program": 1,
+     "pmtPid": 32
+    }
+   ],
+   "pcrPid": 256,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "ffprobe": {
+   "program": 1,
+   "pmtPid": 32,
+   "streams": [
+    [
+     256,
+     "h264"
+    ],
+    [
+     257,
+     "aac"
+    ]
+   ]
+  },
+  "match": true
+ }
+]

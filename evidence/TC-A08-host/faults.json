@@ -1,0 +1,42 @@
+[
+ {
+  "scenario": "F1a metadata unreachable at boot reaches a terminal failure state",
+  "ok": true,
+  "detail": "0.01 s after start (NFR-08: 5 s deadline)"
+ },
+ {
+  "scenario": "F1b retry after failure retrieves the catalogue",
+  "ok": true,
+  "detail": "0.01 s after retry"
+ },
+ {
+  "scenario": "F0 baseline live playback",
+  "ok": true,
+  "detail": "0.26 s"
+ },
+ {
+  "scenario": "F4 Go Live supersedes a pending rewind; no stale rewind success",
+  "ok": true,
+  "detail": "final=SNAP t=41694 state=live gen=3 mode=live q=high err=0 notice=0 active=s; saw rewind state=False"
+ },
+ {
+  "scenario": "F2a complete media loss recognised and reported (NFR-18: 5 s)",
+  "ok": true,
+  "detail": "4.82 s after the last delivered media"
+ },
+ {
+  "scenario": "F2b recovery ends in the unavailable state within 10 s of recognition (NFR-17)",
+  "ok": true,
+  "detail": "0.01 s"
+ },
+ {
+  "scenario": "F3 Go Live recovers playback after the failure (FR-08.03)",
+  "ok": true,
+  "detail": "0.24 s after the head-end returned (NFR-06: 5 s)"
+ },
+ {
+  "scenario": "F5 rewind beyond history clamps to the earliest position with a notice (FR-05.08)",
+  "ok": true,
+  "detail": "clamped, notice=BoundaryReached"
+ }
+]

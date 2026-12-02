@@ -1,0 +1,16 @@
+ok   waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): live/high presents
+   live/high: 14 audio cues, 14 video cues, 14 pairs, worst |skew| 16 ms
+ok   p >= 10 && w <= 150: live/high: 14 cue pairs measured, worst skew 16 ms (limit 150 ms, >= 10 cues)
+ok   waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): live/low presents
+   live/low: 14 audio cues, 14 video cues, 14 pairs, worst |skew| 19 ms
+ok   p >= 10 && w <= 150: live/low: 14 cue pairs measured, worst skew 19 ms (limit 150 ms, >= 10 cues)
+ok   waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): historical/low presents
+   historical/low: 14 audio cues, 14 video cues, 14 pairs, worst |skew| 16 ms
+ok   p >= 10 && w <= 150: historical/low: 14 cue pairs measured, worst skew 16 ms (limit 150 ms, >= 10 cues)
+ok   waitFor([&] { auto s = sink.get(); return s.state == st && s.generation > g0; }, 12000): historical/high presents
+   historical/high: 14 audio cues, 14 video cues, 14 pairs, worst |skew| 19 ms
+ok   p >= 10 && w <= 150: historical/high: 14 cue pairs measured, worst skew 19 ms (limit 150 ms, >= 10 cues)
+total audio cues 56 (gens: 1 1 1 1), video cues 56
+audio probe calls 2475, max |sample| 0.0868
+TOTAL: 56 cue pairs, worst skew 19 ms
+AVSYNC CHECK OK
